@@ -125,7 +125,7 @@ static const sect_t fmsong[] = {
     {4, 0, 0, {{DRM, &p_drums, d_a, 1, 1, .95f, .95f}, {BAS, &f_slap, fb_v, 1.1f, 1.4f, 1, 1}, {STB, &f_tine, ft_v, 1.1f, 1.4f, .9f, .9f}, {ARP, &f_mar, fm_v, 1, 1, .6f, .6f}, {LEA, &f_flute, ff_v, 1, 1, 1, 1}, END}},
     {8, 0, 0, {{DRM, &p_drums, d_b, 1, 1, 1, 1}, {BAS, &f_slap, fb_c, 1.2f, 1.5f, 1, 1}, {STB, &f_tine, ft_c, 1.2f, 1.4f, .9f, .9f}, {PAD, &f_str, fs_c, .8f, 1.1f, .8f, 1}, {LEA, &f_harm, fl_c, 1, 1.2f, 1, 1}, {BRK, &f_brass, fh_c, 1, 1.2f, 1, 1}, END}},
     {4, 0, 0, {{DRM, &p_drums, d_half, 1, 1, .8f, .8f}, {PAD, &f_choir, fc_k, .8f, 1.3f, 1, 1}, {VOX, &f_bell, fe_k, 1, 1, .9f, .9f}, {ARP, &f_kal, fm_v, 1, 1.5f, .7f, .9f}, END}},
-    {8, 0, 0, {{DRM, &p_drums, d_b, 1, 1, 1, 1}, {BAS, &f_slap, fb_c, 1.3f, 1.8f, 1, 1}, {STB, &f_tine, ft_c, 1.3f, 1.6f, .9f, .9f}, {PAD, &f_str, fs_c, 1, 1.2f, .9f, 1}, {LEA, &f_sax, fl_c, 1, 1.2f, 1, 1}, {BRK, &f_brass, fh_c, 1.1f, 1.4f, 1.1f, 1.1f}, {ARP, &f_mar, fm_v, 1, 1, 0, 0}, END}},
+    {8, 0, 0, {{DRM, &p_drums, d_b, 1, 1, 1, 1}, {BAS, &f_slap, fb_c, 1.3f, 1.8f, 1, 1}, {STB, &f_tine, ft_c, 1.3f, 1.6f, .9f, .9f}, {PAD, &f_str, fs_c, 1, 1.2f, .9f, 1}, {LEA, &f_sax, fl_c, 1, 1.2f, 1, 1}, {BRK, &f_brass, fh_c, 1.1f, 1.4f, 1.1f, 1.1f}, END}},
     {3, 0, 0, {{DRM, &p_drums, d_hit, 1, 1, .8f, .8f}, {BAS, &f_slap, fb_e, 1, 1, 1, 1}, {STB, &f_tine, fe_e, 1, .8f, 1.1f, 1.1f}, {PAD, &f_glass, "D4,F4,A4,C5" BAR ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ", 1, .8f, 1, 1}, {VOX, &f_bell, "D5 - - - - - - - - - - - - - - - . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ", 1, 1, 1, 1}, END}},
 };
 // a groove that goes round, to play over

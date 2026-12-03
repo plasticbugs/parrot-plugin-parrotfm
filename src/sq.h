@@ -55,7 +55,7 @@ typedef struct {
 } sq_patch_t;
 
 typedef struct {
-    uint8_t on, track, note, stage, fstage, gate; float vel;
+    uint8_t on, track, note, stage, fstage, gate; float vel, cost;
     uint32_t age;
     float ph1, ph2, ph3, phs, pitch, target, env, fenv, lph, lt, pgain;
     float s1, s2, s3, s4, g, kk;
@@ -72,6 +72,7 @@ typedef struct {
     float wheel[SQ_TRACKS];             // six operators: the modulation wheel, 0-1
     fm_lfo_t lfo[SQ_TRACKS]; float ds[SQ_TRACKS][6];
     int hi;                             // how many six-operator notes can be made at twice the rate at once
+    float budget;                       // what the voices may cost, in ms of the cart's time for 128 samples (0: no limit)
     float throw_;                       // everything into the echo, 0-1
     float crush; float hold; float holdv;                       // master bit of dirt: 0 = off
     sq_voice_t v[SQ_VOICES];

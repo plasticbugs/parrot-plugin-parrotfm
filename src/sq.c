@@ -30,15 +30,21 @@ void sq_tempo(sq_t *q, float bpm, float beats, float fb) {
     q->dln = (uint32_t)clampf(60.f / bpm * beats * q->sr, 32, SQ_MAXSR); q->dfb = fb;
 }
 
+static float worth(const sq_voice_t *v, int track) { return (v->dr ? .5f : v->gate ? 2.f : 0.f) + v->env + (float)(v->age) * 1e-6f + (v->track == track ? -.2f : 0.f) + (v->track >= SQ_LIVE ? 1.f : 0.f); }      // what is being played goes last, a held note after a drum's end
 static sq_voice_t *pick(sq_t *q, int track) {
     sq_voice_t *b = NULL; float bs = 1e9f;
-    for (int i = 0; i < SQ_VOICES; i++) {
-        sq_voice_t *v = &q->v[i];
-        if (!v->on) return v;
-        const float s = (v->gate ? 2.f : 0.f) + v->env + (float)(v->age) * 1e-6f + (v->track == track ? -.2f : 0.f) + (v->track >= SQ_LIVE ? 1.f : 0.f);      // what is being played goes last
-        if (s < bs) { bs = s; b = v; }
-    }
+    for (int i = 0; i < SQ_VOICES; i++) { sq_voice_t *v = &q->v[i]; if (!v->on) return v; const float s = worth(v, track); if (s < bs) { bs = s; b = v; } }
     return b;
+}
+static float spent(const sq_t *q, const sq_voice_t *but) { float c = 0; for (int i = 0; i < SQ_VOICES; i++) if (q->v[i].on && &q->v[i] != but) c += q->v[i].cost; return c; }
+// a voice that costs c (tools/armcount's numbers): others go if it's too much
+static void pay(sq_t *q, sq_voice_t *v, float c) {
+    v->cost = c; if (q->budget <= 0) return;
+    while (spent(q, NULL) > q->budget) {
+        sq_voice_t *b = NULL; float bs = 1e9f; for (int i = 0; i < SQ_VOICES; i++) if (q->v[i].on && &q->v[i] != v) { const float s = worth(&q->v[i], v->track); if (s < bs) { bs = s; b = &q->v[i]; } }
+        if (!b) return;
+        b->on = 0;
+    }
 }
 void sq_on(sq_t *q, int track, int note, float vel) {
     const sq_patch_t *p = &q->patch[track];
@@ -52,7 +58,7 @@ void sq_on(sq_t *q, int track, int note, float vel) {
         if (d->tlev <= 0 && d->nlev <= 0) return;
         sq_voice_t *v = pick(q, track); memset(v, 0, sizeof *v);
         v->on = 1; v->track = (uint8_t)track; v->note = (uint8_t)note; v->vel = vel; v->age = q->age; v->dr = d; v->gate = 1;
-        v->te = v->ne = v->env = 1.f; v->sw = 1.f; v->burst = d->bursts;
+        v->te = v->ne = v->env = 1.f; v->sw = 1.f; v->burst = d->bursts; pay(q, v, d->tlev > 0 ? .16f : .12f);
         return;
     }
     sq_voice_t *v = NULL; bool legato = false; float from = (float)note;
@@ -66,12 +72,14 @@ void sq_on(sq_t *q, int track, int note, float vel) {
         if (legato) return;                                                     // only the pitch moves
         fm_lfo_set(&q->lfo[track], p->op6); 
         const int key = note + p->op6->tr - 24; int hi = 0; for (int i = 0; i < SQ_VOICES; i++) hi += &q->v[i] != v && q->v[i].on && !q->v[i].dr && q->patch[q->v[i].track].type == SQ_FM && q->v[i].fm.n == 2 * SQ_TICK;
-        const int os = hi < q->hi && (q->hi >= SQ_VOICES || fm_top(p->op6, key, vl) > .53f * q->sr) ? 2 : 1;         // the overtones would fold back down: at twice the rate, if there's time
+        const float c = p->op6->alg == 3 ? .26f : p->op6->alg == 5 ? .24f : .2f;
+        const int os = hi < q->hi && (q->budget <= 0 || spent(q, v) + c + .07f < .85f * q->budget) && (q->hi >= SQ_VOICES || fm_top(p->op6, key, vl) > .53f * q->sr) ? 2 : 1;         // the overtones would fold back down: at twice the rate, if there's time
         fm_on(&v->fm, p->op6, key, vl, (float)os * q->sr, os * SQ_TICK, &q->rng, &q->lfo[track]);
         if (p->mono && v->env > 0) for (int k = 0; k < 6; k++) { v->fm.op[k].ph = was.op[k].ph; v->fm.op[k].gain = was.op[k].gain; v->fm.op[k].lvl = was.op[k].lvl; }
-        v->env = 1;
+        v->env = 1; pay(q, v, os == 2 ? c + .07f : c);
         return;
     }
+    pay(q, v, p->type == SQ_SAMPLE ? .16f : .2f);
     if (p->type == SQ_SAMPLE && p->smp) {
         const sq_sample_t *s = p->smp; uint32_t a = 0, b = s->n; float st = (float)note - s->root;
         if (s->slices) { const int k = (note - 36) % s->slices; a = s->slice[k < 0 ? 0 : k]; b = s->slice[(k < 0 ? 0 : k) + 1]; st = 0; }

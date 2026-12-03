@@ -119,7 +119,7 @@ static void step_sound(int by) {        // the next one, on into the next bank
     pick_sound(b, n);
 }
 
-static bool redraw;                     // the sound changed, and the screen hasn't
+static bool redraw, keys;               // the sound changed, or a key, and the screen hasn't
 void app_midi(const uint8_t *m, int n) {
     if (!tuned || n < 1) return;
     const uint8_t st = m[0] & 0xF0, ch = m[0] & 15, a = n > 1 ? m[1] & 127 : 0, b = n > 2 ? m[2] & 127 : 0;
@@ -182,7 +182,8 @@ static void mix_fx(float *x, int rate) {                                        
 
 // ---- the picture: Graphics II as a bitmap, sent in the free writes ------------------
 #define TABLE 6144
-static uint8_t want[2 * TABLE], shown[2 * TABLE];
+static uint8_t want[2 * TABLE] __attribute__((aligned(4))), shown[2 * TABLE] __attribute__((aligned(4)));
+typedef uint32_t __attribute__((may_alias)) word_t;
 static uint32_t cursor, refresh;
 static bool sent = true;                // the console has all of want[]
 static void put(int col, int row, int fg, int bg, const char *t) {
@@ -210,13 +211,16 @@ static void num(char *o, uint32_t v) { char t[12]; int n = 0; do t[n++] = (char)
 #define METER_ROW 8
 #define SOUND_ROW 13
 #define SCOPE_ROWS 5
-static void scope(const float *x, int n) {                                      // n: 256 and some, to find a place to start
-    int a = 0; for (int i = 1; i < n - 256; i++) if (x[i - 1] < 0 && x[i] >= 0) { a = i; break; }
-    uint8_t *w = want + SCOPE_ROW * 256; memset(w, 0, SCOPE_ROWS * 256);
-    const int H = SCOPE_ROWS * 8; int py = -1;
-    for (int c = 0; c < 256; c++) {
-        int y = (int)((float)H * .5f - x[a + c] * (float)H * .62f); y = y < 0 ? 0 : y >= H ? H - 1 : y;
+static void scope(const float *x, int n, int half) {                            // n: 256 and some, to find a place to start; a half of it at a time
+    static int a, py; static float keep[128];
+    if (!half) { a = 0; for (int i = 1; i < n - 256; i++) if (x[i - 1] < 0 && x[i] >= 0) { a = i; break; } memcpy(keep, x + a + 128, sizeof keep); py = -1; }
+    const float *const s = half ? keep : x + a;
+    for (int r = 0; r < SCOPE_ROWS; r++) memset(want + ((SCOPE_ROW + r) * 32 + 16 * half) * 8, 0, 128);
+    uint8_t *w = want + SCOPE_ROW * 256; const int H = SCOPE_ROWS * 8; int left = 1100;
+    for (int i = 0; i < 128; i++) {
+        const int c = 128 * half + i; int y = (int)((float)H * .5f - s[i] * (float)H * .62f); y = y < 0 ? 0 : y >= H ? H - 1 : y;
         int y0 = py < 0 ? y : py < y ? py + 1 : py > y ? y : y, y1 = py > y ? py - 1 : y; if (y1 < y0) y1 = y0;
+        if ((left -= y1 - y0 + 1) < 0) y0 = y1 = y;                              // (a wave that's all noise would take too long)
         for (int k = y0; k <= y1; k++) w[(k / 8 * 32 + c / 8) * 8 + (k & 7)] |= (uint8_t)(0x80 >> (c & 7));
         py = y;
     }
@@ -350,7 +354,10 @@ static int picture(free_t *const *w, int n) {
     uint32_t seen = 0;
     while (n - k >= 4) {
         while (seen < 2 * TABLE) {
-            if (!(cursor & 3) && 2 * TABLE - seen >= 4 && !memcmp(want + cursor, shown + cursor, 4)) { cursor += 4; seen += 4; if (cursor == 2 * TABLE) cursor = 0; continue; }
+            if (!(cursor & 31) && 2 * TABLE - seen >= 32) {                     // (32 at a time: nearly all of it is as it was)
+                const word_t *a = (const word_t *)(want + cursor), *b = (const word_t *)(shown + cursor);
+                if (!((a[0] ^ b[0]) | (a[1] ^ b[1]) | (a[2] ^ b[2]) | (a[3] ^ b[3]) | (a[4] ^ b[4]) | (a[5] ^ b[5]) | (a[6] ^ b[6]) | (a[7] ^ b[7]))) { cursor += 32; seen += 32; if (cursor == 2 * TABLE) cursor = 0; continue; }
+            }
             if (want[cursor] != shown[cursor]) break;
             seen++; if (++cursor == 2 * TABLE) cursor = 0;
         }
@@ -376,10 +383,9 @@ void app_list(const app_in_t *in, uint8_t list[APP_LIST]) {
         // what is played
         controls(in->held1);
         const int p1 = pad_of(in->key1), p2 = pad_of(in->key2);
-        if (p1 != pad1) { live_off(); pad1 = (int8_t)p1; again = false; if (p1 >= 0) live_on(p1); if (!listing) pads(); }
-        if (p2 != pad2) { pad2 = (int8_t)p2; if (p2 >= 0) drum_on(p2, .95f); if (!listing) pads(); }
+        if (p1 != pad1) { live_off(); pad1 = (int8_t)p1; again = false; if (p1 >= 0) live_on(p1); keys = true; }
+        if (p2 != pad2) { pad2 = (int8_t)p2; if (p2 >= 0) drum_on(p2, .95f); keys = true; }
         level_run(); if (again && !levelling) { again = false; if (pad1 >= 0) live_on(pad1); }
-        if (redraw) { redraw = false; if (listing) { sound_list(); bottom(); } else { sound_row(); pads(); } }
         cutv += (exp2f(bank[bk].d ? cut * .5f : cut) - cutv) * .2f; q.cutmul[live] = cutv; q.bend[live] = bend; q.wheel[live] = wheel;
         dj = in->held2 & UP ? 1.f : in->held2 & DOWN ? -1.f : in->dj;
         dj *= .93f; q.throw_ = in->held2 & (LEFT | RIGHT) ? 1.f : 0.f;
@@ -392,13 +398,14 @@ void app_list(const app_in_t *in, uint8_t list[APP_LIST]) {
     } else memset(a, 15, sizeof a);
     // the picture: one thing a list, so none of them costs much
     memmove(sx, sx + APP_N, 2 * APP_N * sizeof *sx); memcpy(sx + 2 * APP_N, x, sizeof x);
-    static uint8_t turn, waited;
-    if (sent || ++waited > 24) { waited = 0; turn = (uint8_t)((turn + 1) % 3); if (turn == 0 && !listing) for (int t = 0; t < 8; t++) meter(t); else scope(sx, 3 * APP_N); sent = false; }
-    switch (lists % 6) {
-        case 3: { static float c0 = 99; if (fabsf(c0 - cut) > .05f) { c0 = cut; if (!listing) sound_row(); } break; }
-        case 4: { static int b0 = -2, p0 = -1; const int b = mode ? song_beat(&s) : -1; if (b != b0 || s.sect != p0) { b0 = b; p0 = s.sect; status(); } break; }
-        default: break;
-    }
+    static uint8_t turn, waited; static bool half;
+    static float c0 = 99; static int b0 = -2, p0 = -1; const int beat = mode ? song_beat(&s) : -1;
+    if (redraw) { redraw = false; c0 = cut; if (listing) { sound_list(); bottom(); } else { sound_row(); keys = true; } }
+    else if (keys) { keys = false; if (!listing) pads(); }
+    else if (beat != b0 || s.sect != p0) { b0 = beat; p0 = s.sect; status(); }
+    else if (fabsf(c0 - cut) > .05f && lists % 4 == 0) { c0 = cut; if (!listing) sound_row(); }
+    else if (half) { scope(sx, 3 * APP_N, 1); half = false; }
+    else if (sent || ++waited > 24) { waited = 0; turn = (uint8_t)((turn + 1) % 4); if (!(turn & 1) && !listing) for (int t = 0; t < 4; t++) meter(t + 2 * turn); else { scope(sx, 3 * APP_N, 0); half = true; } sent = false; }
     // the free writes: the noise channel's, then the VDP's
     static free_t f[APP_FREE]; static free_t *vw[APP_FREE]; int nv = 0; memset(f, 0, sizeof f);
     // a tone's period again (1: a level, not a note), now and then. Its two bytes go either side of a sample whose first
@@ -437,7 +444,7 @@ void app_start(int16_t *samples) {
 }
 void *app_scratch(size_t n) { return n <= sizeof q ? (void *)&q : NULL; }
 void app_tune(float per, const float ladder[3][16]) {
-    sq_init(&q, 3579545.f / per); q.gain = 1.9f;
+    sq_init(&q, 3579545.f / per); q.gain = 1.9f; q.budget = 2.8f;
     dac_init(&d, ladder, per, APP_GAP_T, 1.35f);
     q.patch[T_DRUM] = *song_sounds[song_nsounds - 1].p; q.lev[T_DRUM] = 1.15f;
     s.q = &q; s.done = true; s.steplen = 1;
