@@ -5,6 +5,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "fm6.h"
+
 #ifndef SQ_MAXSR
 #define SQ_MAXSR 20000
 #endif
@@ -16,7 +18,7 @@
 
 enum { SQ_SAW, SQ_PULSE, SQ_TRI, SQ_SINE, SQ_OFF };
 enum { SQ_LP4, SQ_LP2, SQ_BP };
-enum { SQ_SYNTH, SQ_SAMPLE, SQ_DRUMS };
+enum { SQ_SYNTH, SQ_SAMPLE, SQ_DRUMS, SQ_FM };
 
 typedef struct { float a, d, s, r; } sq_adsr_t;       // seconds, level 0-1
 
@@ -49,6 +51,7 @@ typedef struct {
     float level, dly, rev, duck;
     const sq_sample_t *smp; uint8_t reverse;
     const sq_drum_t *kit; uint8_t kitn;                // note 36 + i plays drum i
+    const fm_patch_t *op6;                             // six operators: only amp, glide, level and the effects are ours
 } sq_patch_t;
 
 typedef struct {
@@ -59,12 +62,16 @@ typedef struct {
     float pos, inc; uint32_t end;                      // sampler (pos: fraction kept apart)
     uint32_t ipos;
     float t, tf, te, ne, pe, n1, n2, sw; int burst; const sq_drum_t *dr;
+    fm_voice_t fm;
 } sq_voice_t;
 
 typedef struct {
     float sr, isr;
     sq_patch_t patch[SQ_TRACKS];
     float cutmul[SQ_TRACKS], lev[SQ_TRACKS], dlev[SQ_TRACKS], bend[SQ_TRACKS];   // automation and performance (bend: semitones)
+    float wheel[SQ_TRACKS];             // six operators: the modulation wheel, 0-1
+    fm_lfo_t lfo[SQ_TRACKS]; float ds[SQ_TRACKS][6];
+    int hi;                             // how many six-operator notes can be made at twice the rate at once
     float throw_;                       // everything into the echo, 0-1
     float crush; float hold; float holdv;                       // master bit of dirt: 0 = off
     sq_voice_t v[SQ_VOICES];

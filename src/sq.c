@@ -24,7 +24,7 @@ void sq_init(sq_t *q, float sr) {
     for (int i = 0; i < 4; i++) q->rvn[i] = (uint32_t)(ms[i] * .001f * sr);
     for (int i = 0; i < SQ_TRACKS; i++) q->cutmul[i] = q->lev[i] = q->dlev[i] = 1.f;
     q->duckdec = 1.f - expf(-1.f / (0.11f * sr / SQ_TICK));
-    sq_tempo(q, 120, .75f, .4f);
+    sq_tempo(q, 120, .75f, .4f); fm_init(); q->hi = 4;
 }
 void sq_tempo(sq_t *q, float bpm, float beats, float fb) {
     q->dln = (uint32_t)clampf(60.f / bpm * beats * q->sr, 32, SQ_MAXSR); q->dfb = fb;
@@ -61,6 +61,17 @@ void sq_on(sq_t *q, int track, int note, float vel) {
     v->on = 1; v->gate = 1; v->track = (uint8_t)track; v->note = (uint8_t)note; v->vel = vel; v->age = q->age; v->dr = NULL;
     v->target = (float)note; v->pitch = p->glide > 0 && p->mono ? from : (float)note;
     if (!legato || p->glide <= 0) { v->stage = v->fstage = 0; v->lt = 0; if (!p->mono) v->env = v->fenv = 0; }
+    if (p->type == SQ_FM) {
+        const fm_voice_t was = v->fm; const int vl = (int)(vel * 127.f + .5f);
+        if (legato) return;                                                     // only the pitch moves
+        fm_lfo_set(&q->lfo[track], p->op6); 
+        const int key = note + p->op6->tr - 24; int hi = 0; for (int i = 0; i < SQ_VOICES; i++) hi += &q->v[i] != v && q->v[i].on && !q->v[i].dr && q->patch[q->v[i].track].type == SQ_FM && q->v[i].fm.n == 2 * SQ_TICK;
+        const int os = hi < q->hi && (q->hi >= SQ_VOICES || fm_top(p->op6, key, vl) > .53f * q->sr) ? 2 : 1;         // the overtones would fold back down: at twice the rate, if there's time
+        fm_on(&v->fm, p->op6, key, vl, (float)os * q->sr, os * SQ_TICK, &q->rng, &q->lfo[track]);
+        if (p->mono && v->env > 0) for (int k = 0; k < 6; k++) { v->fm.op[k].ph = was.op[k].ph; v->fm.op[k].gain = was.op[k].gain; v->fm.op[k].lvl = was.op[k].lvl; }
+        v->env = 1;
+        return;
+    }
     if (p->type == SQ_SAMPLE && p->smp) {
         const sq_sample_t *s = p->smp; uint32_t a = 0, b = s->n; float st = (float)note - s->root;
         if (s->slices) { const int k = (note - 36) % s->slices; a = s->slice[k < 0 ? 0 : k]; b = s->slice[(k < 0 ? 0 : k) + 1]; st = 0; }
@@ -70,7 +81,7 @@ void sq_on(sq_t *q, int track, int note, float vel) {
 void sq_off(sq_t *q, int track, int note) {
     for (int i = 0; i < SQ_VOICES; i++) {
         sq_voice_t *v = &q->v[i];
-        if (v->on && v->gate && v->track == track && !v->dr && (note < 0 || v->note == note)) { v->gate = 0; v->stage = v->fstage = 3; }
+        if (v->on && v->gate && v->track == track && !v->dr && (note < 0 || v->note == note)) { v->gate = 0; v->stage = v->fstage = 3; fm_off(&v->fm); }
     }
 }
 
@@ -197,10 +208,35 @@ static void SQ_HOT synth(sq_t *q, sq_voice_t *v, float *bus) {
     }
 }
 
+// a track's six-operator notes; two chains of all-pass stages halve the rate of those made at twice it
+static void SQ_HOT fmtrack(sq_t *q, int t) {
+    static int32_t m1[SQ_BLOCK], m2[2 * SQ_BLOCK]; memset(m1, 0, sizeof m1); memset(m2, 0, sizeof m2);
+    const sq_patch_t *p = &q->patch[t]; const float ticks = q->sr / SQ_TICK; const int tone = q->cutmul[t] == 1.f ? 0 : (int)(log2f(q->cutmul[t]) * 256.f);
+    for (int k = 0; k < SQ_BLOCK; k += SQ_TICK) {
+        fm_lfo_tick(&q->lfo[t], 1.f / ticks);
+        for (int i = 0; i < SQ_VOICES; i++) {
+            sq_voice_t *v = &q->v[i]; if (!v->on || v->track != t || v->dr) continue;
+            if (v->pitch != v->target) { v->pitch += (v->target - v->pitch) * coef(p->glide, ticks); if (fabsf(v->pitch - v->target) < .01f) v->pitch = v->target; }
+            const float l = fm_tick(&v->fm, &q->lfo[t], (v->pitch + (float)p->op6->tr - 24.f + q->bend[t]) * (1.f / 12.f) + 3.0313597f, q->wheel[t], tone, v->fm.n == SQ_TICK ? m1 + k : m2 + 2 * k);
+            if (l < 0) v->on = 0; else v->env = l;
+        }
+    }
+    float *s = q->ds[t], *b = q->bus[t];
+    float a1 = s[0], a2 = s[1], a3 = s[2], b1 = s[3], b2 = s[4], b3 = s[5];
+    for (int i = 0; i < SQ_BLOCK; i++) {
+        const float x0 = (float)m2[2 * i] * (1.f / 134217728.f), x1 = (float)m2[2 * i + 1] * (1.f / 134217728.f);
+        const float p1 = a1 + .12073212f * (x1 - a2), p2 = a2 + .66320202f * (p1 - a3), r1 = b1 + .39036219f * (x0 - b2), r2 = b2 + .89078683f * (r1 - b3);
+        a1 = x1; a2 = p1; a3 = p2; b1 = x0; b2 = r1; b3 = r2;
+        b[i] = p2 + r2 + (float)m1[i] * (1.f / 67108864.f);
+    }
+    s[0] = a1; s[1] = a2; s[2] = a3; s[3] = b1; s[4] = b2; s[5] = b3;
+}
+
 void SQ_HOT sq_block(sq_t *q, float out[SQ_BLOCK]) {
     uint16_t live = 0;
     for (int i = 0; i < SQ_VOICES; i++) if (q->v[i].on && !(live >> q->v[i].track & 1)) { live |= (uint16_t)(1 << q->v[i].track); memset(q->bus[q->v[i].track], 0, sizeof q->bus[0]); }
-    for (int i = 0; i < SQ_VOICES; i++) if (q->v[i].on) { if (q->v[i].dr) drum(q, &q->v[i], q->bus[q->v[i].track]); else synth(q, &q->v[i], q->bus[q->v[i].track]); }
+    for (int i = 0; i < SQ_VOICES; i++) if (q->v[i].on) { if (q->v[i].dr) drum(q, &q->v[i], q->bus[q->v[i].track]); else if (q->patch[q->v[i].track].type != SQ_FM) synth(q, &q->v[i], q->bus[q->v[i].track]); }
+    for (int t = 0; t < SQ_TRACKS; t++) if (q->patch[t].type == SQ_FM && live >> t & 1) fmtrack(q, t);
     float dry[SQ_BLOCK] = {0}, sd[SQ_BLOCK] = {0}, sr[SQ_BLOCK] = {0}, sc[SQ_BLOCK] = {0}, dk[SQ_BLOCK];
     for (int k = 0; k < SQ_BLOCK; k += SQ_TICK) {
         const float d0 = q->duck; q->duck -= q->duck * q->duckdec;
