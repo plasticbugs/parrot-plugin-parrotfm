@@ -2,15 +2,25 @@
 
 A synth, sampler and drum machine for the ColecoVision.
 
+This is a first playable demo. It has a song, a groove to play over, and eleven sounds.
+
 ## Controls
 
-- Stick, fire buttons and keypad: shown on the TV and counted as you press them
-- A USB game pad: works like the console's controller. The d-pad or left stick is the stick, B and A are the fire buttons, and X and Y are the keypad's \* and #. Its buttons and sticks show on the TV.
+- Controller 1's keypad: plays the sound you picked
+- Controller 1's stick: left and right pick a sound, up and down open and close its filter
+- Left fire: the song, then a groove that goes round, then stop
+- Right fire: hold it to repeat the last half beat. It speeds up as you hold it.
+- Controller 2's keypad: drums, a shout, a chord and a parrot
+- Controller 2's stick: up and down filter the whole mix, left and right send it into the echo
+- Controller 2's fire buttons: shorter repeats
+- A USB MIDI keyboard: plays the sound you picked, with pitch bend, the pedal and the mod wheel (the filter). Channel 10 plays the drums.
+- A USB game pad: works like controller 1. The right stick filters the whole mix.
 - RESET, or both fire buttons and \* held for 2 seconds (Select and Start on a USB pad): back to the cart's menu
 
 ## What it needs
 
-- For game pads and a USB MIDI keyboard, you need a powered USB hub between them and the cart, because the cart can't power them.
+- Controller 2, a MIDI keyboard and a game pad are all optional.
+- A MIDI keyboard or a game pad needs a powered USB hub between it and the cart, because the cart can't power it.
 
 ## Credits
 
@@ -26,7 +36,7 @@ MIT. See LICENSE. THIRD-PARTY.md lists the parts that came from other projects.
 
 ## Building
 
-Your code is in `src/main.c`, where it says YOUR CODE. To build `build/SQUAWK.CVP`:
+To build `build/SQUAWK.CVP`:
 
 ```sh
 cmake -B build -G Ninja \
@@ -35,7 +45,5 @@ ninja -C build
 ```
 
 - docs/getting-started.md: installing the tools, and using the card
-- docs/features.md: the features and how to use them
-- docs/testing.md: `test/run.sh squawk squawk-usb` tries it on a model of the console
-- docs/simulator.md: `sim/run.sh src` plays it in a window, with sound and controls
-- docs/release-checklist.md: what to check before you tag a release
+- test/squawk.sh: this plugin's tests (the cart's loop, the bus, what it costs)
+- test/app.sh: what it plays and shows for a script of inputs, through MAME

@@ -17,7 +17,21 @@ set(BUILD_EPOCH 1796256000)
 set(CMAKE_C_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUILD_EPOCH})
 set(CMAKE_CXX_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUILD_EPOCH})
 
-add_executable(squawk src/main.c)
+add_executable(squawk src/main.c src/app.c src/sq.c src/song.c src/dac.c)
+# the sound is made for speed, and its floats needn't be exact
+set_source_files_properties(src/app.c src/sq.c src/dac.c src/song.c PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math;-fno-data-sections")
+
+# the console's program: samples at an even rate, and the screen between them
+set(SYNTHK ${CMAKE_CURRENT_BINARY_DIR}/synthkernel)
+file(MAKE_DIRECTORY ${SYNTHK})
+add_custom_command(
+    OUTPUT ${SYNTHK}/synthkernel.h
+    COMMAND sjasmplus --nologo ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel/synthkernel.asm
+    COMMAND python3 ${PARROTCART_SDK}/sdplayer/bin2c.py ${SYNTHK}/synthkernel.bin synthkernel_bin ${SYNTHK}/synthkernel.h
+    WORKING_DIRECTORY ${SYNTHK}
+    DEPENDS src/kernel/synthkernel.asm)
+target_sources(squawk PRIVATE ${SYNTHK}/synthkernel.h)
+target_include_directories(squawk PRIVATE ${SYNTHK})
 parrotcart_frames(squawk CONTROLLER2)   # a whole picture every TV frame: the frame kernel,
                                   # reading the console's controller 2 too (cvf_input2)
 
@@ -29,7 +43,7 @@ parrotcart_frames(squawk CONTROLLER2)   # a whole picture every TV frame: the fr
 #   CARD                          the card: files and saves (a plugin with
 #                                 OPENS needs it to read its file)
 # To add one later, add its word here and its code to src/main.c.
-cvcart_features(squawk PADS MIDI_IN)
+cvcart_features(squawk PADS MIDI_IN PSRAM)
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
