@@ -3,7 +3,7 @@
 # through the real Z80 program in headless MAME: $OUT/NAME.wav and $OUT/NAME/*.png. SNAPS: seconds, joined by commas.
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd); cd "$here"; OUT=${OUT:-${TMPDIR:-/tmp}/squawk-test}; mkdir -p "$OUT/$1"
-cc -O2 -ffast-math -Wall -Wextra -Isrc -Isdk/firmware/revc/midihello -o "$OUT/render" test/render.c src/app.c src/sq.c src/song.c src/dac.c -lm
+cc -O2 -ffast-math -Wall -Wextra -Isrc -Isdk/firmware/revc/midihello -o "$OUT/render" test/render.c src/app.c src/sq.c src/song.c src/dac.c src/fm6.c -lm
 (cd "$OUT" && sjasmplus --nologo "$here/src/kernel/synthkernel.asm" >/dev/null)
 "$OUT/render" "$2" "$3" "$OUT/$1.lists"
 SQ_LISTS=$OUT/$1.lists SQ_LIST=594 SQ_N=128 SQ_OUT=$OUT/$1 SQ_SNAP=$4 SDL_VIDEODRIVER=dummy mame coleco ${MAME_ROMPATH:+-rompath "$MAME_ROMPATH"} -cart "$OUT/synthkernel.bin" \

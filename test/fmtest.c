@@ -45,5 +45,15 @@ int main(void) {
       p = base(); p.alg = 31; p.op[0].ol = 99; p.op[0].coarse = 0; p.op[0].fine = 50; d = play(&p, 69, 127, 1, 0); ok(amp(d, 12000, 24000, 330) * 6 > .97, "a ratio of 0.5 x 1.5"); free(d); }
     // a bank in and out again
     { uint8_t a[FM_PACKED], b[FM_PACKED]; srand(3); int diff = 0; for (int i = 0; i < 2000; i++) { fm_patch_t p, q; for (int k = 0; k < FM_PACKED; k++) a[k] = (uint8_t)(rand() & 127); fm_unpack(&p, a); fm_pack(b, &p); fm_unpack(&q, b); if (memcmp(&p, &q, offsetof(fm_patch_t, name)) || strcmp(p.name, q.name)) diff++; } ok(!diff, "2,000 sounds packed and unpacked"); }
+    // sounds of any bytes at all, any note: nothing over the top, and none that never ends
+    { srand(9); int loud = 0, stuck = 0, nan = 0; uint32_t rnd = 5; double most = 0, longest = 0;
+      for (int i = 0; i < 1500; i++) {
+          uint8_t a[FM_PACKED]; for (int k = 0; k < FM_PACKED; k++) a[k] = (uint8_t)(rand() & (i & 1 ? 127 : 255)); fm_patch_t p; fm_unpack(&p, a); fm_lfo_t l = {0}; fm_lfo_set(&l, &p);
+          const int tick = i & 2 ? 16 : 32, note = rand() % 176 - 24, vel = 1 + rand() % 127; const float rate = 19668.f * (float)(tick / 16); fm_voice_t v; fm_on(&v, &p, note, vel, rate, tick, &rnd, &l); int t = 0; bool over = false;
+          for (; t < 1229 * 150 && !over; t++) { if (t == 100) fm_off(&v); static int32_t x[32]; memset(x, 0, sizeof x); fm_lfo_tick(&l, (float)tick / rate); const float e = fm_tick(&v, &l, (float)note / 12.f + 3.03136f, (float)(i % 3) * .5f, i % 5 * 200 - 400, x); if (!(e == e)) nan++; over = e < 0; for (int k = 0; k < tick; k++) { const double m = fabs((double)x[k]) / 67108864.; if (m > most) most = m; if (m > 1.02) loud++; } }
+          if (!over) stuck++; if (t / 1229. > longest) longest = t / 1229.;
+          fm_loud_t s; fm_loud_start(&s, &p, note, vel); while (!fm_loud_run(&s, 11)) {} if (!(s.loud >= 0 && s.loud < 2)) nan++;
+      }
+      printf("  the loudest %.3f, the longest %.0f s\n", most, longest); ok(!loud && !stuck && !nan, "1,500 sounds of random bytes"); }
     printf(bad ? "%d FAILED\n" : "fmtest: ok\n", bad); return bad;
 }

@@ -6,6 +6,7 @@
 #include "pico/stdlib.h"
 
 #include "app.h"
+#include "card.h"
 #include "cvdiag.h"
 #include "cvframes.h"
 #include "cvinput.h"
@@ -28,6 +29,8 @@ static void leave_note(uint32_t late, float per) {          // the menu's bottom
     t[n++] = 'T'; t[n] = 0; cvf_note(t);
 }
 
+static void idle(void) { cvf_task(time_us_32()); }
+
 int main(void) {
     static const cvf_config_t cfg = {synthkernel_bin, SYNTHKERNEL_BIN_LEN, handoff_bin, HANDOFF_BIN_LEN};
     cvf_start(&cfg);
@@ -43,6 +46,9 @@ int main(void) {
     cvd_stage(1);
     const bool ram = cvpsram_init();
     app_start(ram ? (int16_t *)CVPSRAM_CACHED : NULL);
+    idle();
+    if (ram) card_banks((uint8_t *)CVPSRAM_CACHED + 0x80000, 0x80000, idle);        // (past the samples' 270K)
+    idle();
     cvd_stage(2);
     cvusb_start();
 

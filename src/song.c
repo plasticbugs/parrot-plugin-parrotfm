@@ -2,6 +2,7 @@
 #include <string.h>
 #include <math.h>
 #include "samples.h"
+#include "fmbanks.h"
 #define SWING .10f
 enum { DRM, BAS, PAD, ARP, LEA, VOX, BRK, STB };
 // ---- sounds ---------------------------------------------------------------
@@ -88,11 +89,51 @@ static const sect_t song[] = {
     {8, 0, 0, {{DRM, &p_drums, d_b, 1, 1, .95f, .95f}, {BAS, &p_bass, b_b, 1.4f, 2.0f, 1, 1}, {BRK, &p_break, k_cut, 1, 1, .55f, .55f}, {LEA, &p_lead, l_b, 1.3f, 1.7f, 1, 1}, {VOX, &p_choir, v_c, 1, 1, .7f, .7f}, {STB, &p_stab, s_c, 1, 1.5f, .9f, .9f}, {PAD, &p_pad, c_b, 1.2f, 1.2f, .5f, .5f}, END}},
     {3, 0, 0, {{DRM, &p_drums, d_hit, 1, 1, 1, 1}, {BAS, &p_bass, end_b, 1.4f, .5f, 1, 1}, {PAD, &p_pad, end_c, 1.6f, .3f, 1, 1}, {STB, &p_parrot, ". . . . . . . . . . . . . . . . . . . . . . . . C4", 1, 1, .6f, .6f}, END}},
 };
+// ---- the FM song: every sound but the drums has six operators -------------------
+enum { F_TINE, F_SLAP, F_STR, F_MAR, F_FLUTE, F_HARM, F_BRASS, F_CHOIR, F_BELL, F_KAL, F_GLASS, F_SAX, F_N };
+static fm_patch_t fs[F_N];
+static const char *const fs_n[F_N] = {"TINE PIANO", "SLAP BASS", "STRINGS", "MARIMBA", "FLUTE", "HARMONICA", "BRASS HIT", "CHOIR AH", "TUBE BELL", "KALIMBA", "GLASS PAD", "SAX"};
+#define FM6(n, ...) {.type = SQ_FM, .op6 = &fs[n], __VA_ARGS__}
+static const sq_patch_t f_tine = FM6(F_TINE, .level = .21f, .fx_chorus = 1, .rev = .22f, .dly = .08f, .duck = .20f), f_slap = FM6(F_SLAP, .mono = 1, .level = .28f, .duck = .25f),
+    f_str = FM6(F_STR, .level = .25f, .rev = .40f, .duck = .30f), f_mar = FM6(F_MAR, .level = .42f, .rev = .25f, .dly = .30f, .duck = .1f), f_flute = FM6(F_FLUTE, .mono = 1, .level = .55f, .rev = .35f, .dly = .28f),
+    f_harm = FM6(F_HARM, .mono = 1, .level = .36f, .rev = .30f, .dly = .30f), f_brass = FM6(F_BRASS, .level = .32f, .rev = .30f, .dly = .15f), f_choir = FM6(F_CHOIR, .level = .31f, .rev = .50f),
+    f_bell = FM6(F_BELL, .level = .28f, .rev = .45f, .dly = .35f), f_kal = FM6(F_KAL, .level = .50f, .rev = .30f, .dly = .40f), f_glass = FM6(F_GLASS, .level = .30f, .rev = .50f, .duck = .3f), f_sax = FM6(F_SAX, .mono = 1, .level = .30f, .rev = .30f, .dly = .30f);
+#define BAR " - - - - - - - - - - - - - - - "
+#define HALF " - - - - - - - "
+static const char *const ft_i = "C4,E4,F4,A4" BAR "Bb3,D4,F4,A4" BAR "A3,C4,D4,F4" BAR "G3,D4,E4,A4" HALF "G3,C#4,E4,A4" HALF;
+static const char *const ft_v =
+    "C4,E4,F4,A4! - - - . . C4,E4,F4,A4? - . . C4,E4,F4,A4 - - - . . " "Bb3,D4,F4,A4! - - - . . Bb3,D4,F4,A4? - . . Bb3,D4,F4,A4 - - - . . "
+    "A3,C4,D4,F4! - - - . . A3,C4,D4,F4? - . . A3,C4,D4,F4 - - - . . " "G3,D4,E4,A4! - - - . . G3,D4,E4,A4? - . . G3,C#4,E4,A4 - - - . . ";
+static const char *const ft_c =
+    "D4,F4,A4,C5! - - . . . D4,F4,A4,C5? - - . . D4,F4,A4,C5 - - . . " "C#4,E4,G4,Bb4! - - . . . C#4,E4,G4,Bb4? - - . . C#4,E4,G4,Bb4 - - . . "
+    "C4,E4,F4,A4! - - . . . C4,E4,F4,A4? - - . . C4,E4,F4,A4 - - . . " "Bb3,D4,Eb4,G4! - - . . . Bb3,D4,Eb4,G4? - A3,D4,Eb4,G4! - - - . . . . ";
+static const char *const fb_v = "D3! . . D3? . D4 . . D3! . A3? . C4 . A3 . " "G2! . . G2? . G3 . . G2! . D3? . F3 . D3 . " "Bb2! . . Bb2? . Bb3 . . Bb2! . F3? . A3 . F3 . " "A2! . . A2? . A3 . . A2! . E3? . G3 . C#3 . ";
+static const char *const fb_c = "Bb2! - . Bb3 . Bb2? Bb3 . Bb2! - . F3 . A3 Bb3 . " "A2! - . A3 . A2? A3 . A2! - . E3 . G3 A3 . " "D3! - . D4 . D3? D4 . D3! - . A3 . C4 D4 . " "C3! - . C4 . C3? C4 . F2! - . F3 . A3 C4 . ";
+static const char *const fs_c = "A3,D4,F4" BAR "G3,C#4,E4" BAR "F3,C4,E4" BAR "G3,Bb3,Eb4" HALF "A3,C4,Eb4" HALF;
+static const char *const fm_v = "D5! . A4 . F5 . A4 C5! . E5 . A4 . D5 . A4? " "D5! . Bb4 . F5 . Bb4 A4! . D5 . Bb4 . G5 . D5? " "D5! . Bb4 . F5 . A4 C5! . D5 . A4 . F5 . C5? " "E5! . A4 . G5 . A4 D5! . E5 . C#5 . G5 . E5? ";
+static const char *const ff_v = "A5 - - - - - G5 - F5 - - - E5 - D5 - " "D5 - - - - - - - . . F5 - A5 - G5 - " "F5 - - - D5 - - - C5 - D5 - F5 - A5 - " "G5 - - - - - E5 - C#5 - - - - - . . ";
+static const char *const fl_c =
+    "A4 - C5 - D5 - - - . . C5 - A4 - G4 - " "G4 - - E4 - - C#4 - E4 - G4 - Bb4 - A4 - " "A4 - - - - - F4 - G4 - A4 - - - . . " "Bb4 - - A4 - - G4 - A4 - F4 - Eb4 - C4 - "
+    "D4 - F4 - A4 - - - . . C5 - D5 - F5 - " "E5 - - C#5 - - A4 - G4 - Bb4 - C#5 - E5 - " "F5 - - - E5 - D5 - C5 - A4 - - - - - " "G4 - Bb4 - D5 - - - C5 - A4 - - - . . ";
+static const char *const fh_c = ". . . . . . . . . . . . . . . . " ". . . . . . . . . . . . . . E4,G4,C#5! - " ". - . . . . . . . . . . . . . . " ". . . . . . . . . . . . D4,G4,Bb4! . Eb4,G4,A4! . ";
+static const char *const fc_k = "D4,F4,A4,C5" BAR "Bb3,D4,F4,A4" BAR "G3,Bb3,D4,F4" BAR "A3,C#4,E4,G4" BAR;
+static const char *const fe_k = "D5 - - - - - - - A5 - - - - - - - " "F5 - - - - - - - D5 - - - - - - - " "Bb4 - - - - - - - G5 - - - - - - - " "A5 - - - - - - - C#5 - - - - - - - ";
+static const char *const fe_e = "D4,A4,C5,F5" BAR ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ", *const fb_e = "D3! - - - - - - - - - - - . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ";
+static const sect_t fmsong[] = {
+    {4, 0, 0, {{STB, &f_tine, ft_i, .8f, 1.1f, 1, 1}, {PAD, &f_glass, fc_k, .7f, 1.2f, .4f, 1}, {ARP, &f_kal, fm_v, 1, 1, 0, 1}, {VOX, &f_bell, "D5 - - - - - - - - - - - - - - - . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .", 1, 1, 1, 1}, END}},
+    {4, 0, 0, {{DRM, &p_drums, d_a, 1, 1, .9f, .9f}, {BAS, &f_slap, fb_v, 1, 1.2f, 1, 1}, {STB, &f_tine, ft_v, 1, 1.3f, 1, 1}, {ARP, &f_mar, fm_v, 1, 1, .8f, .8f}, END}},
+    {4, 0, 0, {{DRM, &p_drums, d_a, 1, 1, .95f, .95f}, {BAS, &f_slap, fb_v, 1.1f, 1.4f, 1, 1}, {STB, &f_tine, ft_v, 1.1f, 1.4f, .9f, .9f}, {ARP, &f_mar, fm_v, 1, 1, .6f, .6f}, {LEA, &f_flute, ff_v, 1, 1, 1, 1}, END}},
+    {8, 0, 0, {{DRM, &p_drums, d_b, 1, 1, 1, 1}, {BAS, &f_slap, fb_c, 1.2f, 1.5f, 1, 1}, {STB, &f_tine, ft_c, 1.2f, 1.4f, .9f, .9f}, {PAD, &f_str, fs_c, .8f, 1.1f, .8f, 1}, {LEA, &f_harm, fl_c, 1, 1.2f, 1, 1}, {BRK, &f_brass, fh_c, 1, 1.2f, 1, 1}, END}},
+    {4, 0, 0, {{DRM, &p_drums, d_half, 1, 1, .8f, .8f}, {PAD, &f_choir, fc_k, .8f, 1.3f, 1, 1}, {VOX, &f_bell, fe_k, 1, 1, .9f, .9f}, {ARP, &f_kal, fm_v, 1, 1.5f, .7f, .9f}, END}},
+    {8, 0, 0, {{DRM, &p_drums, d_b, 1, 1, 1, 1}, {BAS, &f_slap, fb_c, 1.3f, 1.8f, 1, 1}, {STB, &f_tine, ft_c, 1.3f, 1.6f, .9f, .9f}, {PAD, &f_str, fs_c, 1, 1.2f, .9f, 1}, {LEA, &f_sax, fl_c, 1, 1.2f, 1, 1}, {BRK, &f_brass, fh_c, 1.1f, 1.4f, 1.1f, 1.1f}, {ARP, &f_mar, fm_v, 1, 1, 0, 0}, END}},
+    {3, 0, 0, {{DRM, &p_drums, d_hit, 1, 1, .8f, .8f}, {BAS, &f_slap, fb_e, 1, 1, 1, 1}, {STB, &f_tine, fe_e, 1, .8f, 1.1f, 1.1f}, {PAD, &f_glass, "D4,F4,A4,C5" BAR ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ", 1, .8f, 1, 1}, {VOX, &f_bell, "D5 - - - - - - - - - - - - - - - . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ", 1, 1, 1, 1}, END}},
+};
 // a groove that goes round, to play over
 static const sect_t jam[] = {
     {4, 0, 0, {{DRM, &p_drums, d_a, 1, 1, 1, 1}, {BAS, &p_bass, b_a, .9f, 1.2f, .95f, .95f}, END}},
     {4, 0, 0, {{DRM, &p_drums, d_b, 1, 1, 1, 1}, {BAS, &p_bass, b_a, 1.2f, .9f, .95f, .95f}, {PAD, &p_pad, c_a, .6f, .9f, .55f, .55f}, END}},
 };
+#if !PICO_ON_DEVICE
 // each sound by itself, two bars or four
 #define SOLO(bars, ...) {bars, 0, 0, {__VA_ARGS__, END}}
 static const sect_t tour[] = {
@@ -108,6 +149,9 @@ static const sect_t tour[] = {
     SOLO(2, {STB, &p_stab, s_c, 1, 1.6f, 1.4f, 1.4f}),
     SOLO(1, {STB, &p_parrot, "C4 . . . . . . . . . . . . . . .", 1, 1, 1, 1}),
 };
+#else
+#define tour jam
+#endif
 // ---- playing it -------------------------------------------------------------
 static const char *skip(const char *s) { while (*s == ' ') s++; return s; }
 static const char *next(const char *s) { while (*s && *s != ' ') s++; return skip(s); }
@@ -125,14 +169,15 @@ static void sect_in(song_t *s) {
 }
 void song_start(song_t *s, sq_t *q, int which) {
     memset(s, 0, sizeof *s); s->q = q; s->round = which == SONG_JAM;
-    s->tab = which == SONG_TOUR ? tour : which == SONG_JAM ? jam : song;
-    s->nsect = which == SONG_TOUR ? sizeof tour / sizeof *tour : which == SONG_JAM ? sizeof jam / sizeof *jam : sizeof song / sizeof *song;
+    if (which == SONG_FM) for (int i = 0; i < F_N; i++) for (int k = 0; k < 64; k++) { const uint8_t *const b = fm_banks[k / 32] + k % 32 * FM_PACKED; if (!memcmp(b + 118, fs_n[i], strlen(fs_n[i]))) { fm_unpack(&fs[i], b); break; } }
+    s->tab = which == SONG_FM ? fmsong : which == SONG_TOUR ? tour : which == SONG_JAM ? jam : song;
+    s->nsect = which == SONG_FM ? sizeof fmsong / sizeof *fmsong : which == SONG_TOUR ? sizeof tour / sizeof *tour : which == SONG_JAM ? sizeof jam / sizeof *jam : sizeof song / sizeof *song;
     s->steplen = 60.f / SONG_BPM / 4.f * q->sr; sq_tempo(q, SONG_BPM, .75f, .42f); sect_in(s);
 }
 void song_stop(song_t *s) { s->done = true; for (int t = 0; t < SQ_LIVE; t++) sq_off(s->q, t, -1); s->q->crush = 0; }
 const char *song_part(const song_t *s) {
     static const char *const n[] = {"INTRO", "VERSE", "VERSE", "CHORUS", "BREAK", "CHORUS", "ENDING"};
-    return s->tab == song ? n[s->sect < 7 ? s->sect : 6] : s->tab == jam ? "JAM" : "SOUNDS";
+    return s->tab == song || s->tab == fmsong ? n[s->sect < 7 ? s->sect : 6] : s->tab == jam ? "JAM" : "SOUNDS";
 }
 int song_beat(const song_t *s) { return s->done ? -1 : s->step ? (s->step - 1) / 4 % 4 : 0; }
 // ---- the samples, unpacked to where they're played from ---------------------

@@ -22,4 +22,9 @@ void app_start(int16_t *samples);                       // the picture; samples:
 void app_tune(float per_t, const float ladder[3][16]);  // the sound: the console's own sample period and volumes
 void app_list(const app_in_t *in, uint8_t list[APP_LIST]);
 void app_midi(const uint8_t *m, int n);
+// a bank of 32 FM sounds (fm6.h's 4096 bytes, which stay where they are): the one to start with (before any other), in
+// its place among the others by name, or the next of the same file
+enum { BANK_FIRST, BANK_SORT, BANK_NEXT };
+bool app_bank(const uint8_t *sounds, const char *name, int where);
+void *app_scratch(size_t n);                            // memory the sound only needs from app_tune() on
 void app_note(int which, float value);                  // for the bottom line: 0 late lists, 1 Z80 cycles a sample

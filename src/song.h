@@ -2,7 +2,7 @@
 #pragma once
 #include "sq.h"
 #define SONG_BPM 112.f
-enum { SONG_SONG, SONG_TOUR, SONG_JAM };        // the song, each sound by itself, a groove that goes round
+enum { SONG_SONG, SONG_TOUR, SONG_JAM, SONG_FM };       // the song, each sound by itself, a groove that goes round, the FM sounds' song
 typedef struct {
     sq_t *q; const void *tab; int step, sect, nsect; float left, steplen;
     bool done, round, once[9]; const char *cur[9];
@@ -18,3 +18,4 @@ enum { SND_NOTES, SND_CHORDS, SND_SLICES, SND_DRUMS };
 typedef struct { const char *name; const sq_patch_t *p; uint8_t kind, base; float level; } song_sound_t;
 extern const song_sound_t song_sounds[];
 extern const int song_nsounds;
+extern const uint8_t fm_banks[2][4096];         // our FM sounds, 32 a bank

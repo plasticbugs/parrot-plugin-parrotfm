@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+void app_banks_say(void);
 #define main plugin_main
 #include "../src/main.c"
 #undef main
@@ -13,11 +14,11 @@
 #ifndef SECONDS
 #define SECONDS 20
 #endif
-static double now; static uint32_t frames; static int ready; static double next = 300000; static uint32_t pubs, again, bad; static char note[40]; static uint8_t mem[300000];
+static double now; static uint32_t frames; static int ready; static double next = 300000; static uint32_t pubs, again, bad; static char note[40]; static uint8_t mem[1 << 20];
 static void run(void) { while (now >= next) { next += 128 * PER / 3.579545; frames++; if (ready) ready = 0; else again++; } }
 uint32_t time_us_32(void) { now += 3; run(); return (uint32_t)now; }
 void cvf_start(const cvf_config_t *c) { if (c->kernel[0] != 0x55 || c->kernel_len != 16384) exit(9); }
-void cvf_task(uint32_t t) { (void)t; if (now > SECONDS * 1e6) { printf("%u lists started, %u published, %u played again in all; note \"%s\"; %u bad lists\n", frames, pubs, again, note, bad); exit(0); } }
+void cvf_task(uint32_t t) { (void)t; if (now > SECONDS * 1e6) { app_banks_say(); printf("%u lists started, %u published, %u played again in all; note \"%s\"; %u bad lists\n", frames, pubs, again, note, bad); exit(0); } }
 void cvf_note(const char *s) { strcpy(note, s); if (strlen(s) > 32) exit(8); }
 uint32_t cvf_frames(void) { return frames; }
 bool cvf_waiting(void) { return ready; }
@@ -38,4 +39,16 @@ bool cvpsram_init(void) { return true; }
 void cvusb_start(void) {} void cvusb_task(void) {} int cvusb_midi_read(uint8_t m[3]) { (void)m; return 0; }
 bool cvusb_pad(int n, gamepad_t *p) { (void)n; (void)p; return false; } uint32_t cvusb_pad_dirs(const gamepad_t *p) { (void)p; return 0; }
 uint8_t *psram_at(void) { return mem; }
+// the card: the image in $CARD, and the file the menu started the plugin with ($OPEN, a path on it)
+#include "cvsd.h"
+static FILE *img;
+bool cvsd_card_in(void) { const char *p = getenv("CARD"); if (p && *p && !img) img = fopen(p, "rb"); return img != NULL; }
+bool cvsd_resume(void) { return false; }
+bool cvsd_init(void) { now += 300000; run(); return true; }
+bool cvsd_read(uint32_t lba, uint8_t *b) { now += 220; run(); return !fseek(img, (long)lba * 512, SEEK_SET) && fread(b, 512, 1, img) == 1; }
+const cvl_t *cvf_launch(void) {
+    static cvl_t b; const char *p = getenv("OPEN"); if (!p || !*p) return NULL;
+    static fs_t fs; fs_file_t f; if (fs_mount(&fs, cvsd_read) != FS_OK || fs_find(&fs, p, &f) != FS_OK) exit(7);
+    strcpy(b.path, p); b.file_size = f.size; b.file_clus = f.first_clus; b.file_contig = f.contig; return &b;
+}
 int main(void) { return plugin_main(); }

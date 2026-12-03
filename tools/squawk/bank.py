@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""bank.py FILE.txt OUT.syx [OUT.h NAME] -- a bank of six-operator sounds, from text to the keyboards' own format.
+"""bank.py FILE.txt OUT.syx -- a bank of six-operator sounds, from text to the keyboards' own format.
+bank.py --header OUT.h A.txt B.txt ... -- the banks as C, for the plugin.
 
 A sound is a line "= NAME alg=5 fb=6 ..." and a line for each operator that does something:
     1  f=1 d=+2  r=96,28,24,66 l=99,78,0,0  ol=99 v=2 rs=3  a=0  ks=39,0,20,+lin,-lin
@@ -56,12 +57,15 @@ def pack(p):
     b += bytes(p['pr'] + p['pl'] + [p['alg'], p['fb'] | p['osc'] << 3] + p['lfo'] + [p['sync'] | p['wave'] << 1 | p['pms'] << 4, p['tr']]) + p['name'].ljust(10).encode()
     assert len(b) == 128 and max(b) < 128; return bytes(b)
 
+INIT = dict(name='INIT VOICE', alg=0, fb=0, osc=1, lfo=[35, 0, 0, 0], wave=0, pms=3, sync=1, pr=[99] * 4, pl=[50] * 4, tr=24, op={1: dict(OFF, ol=99)})
+def bank(path): ps = parse(path); assert len(ps) <= 32, len(ps); return ps, b''.join(pack(p) for p in ps + [INIT] * (32 - len(ps)))
 def main():
-    ps = parse(sys.argv[1]); assert len(ps) <= 32, len(ps)
-    d = b''.join(pack(p) for p in ps); d += pack(dict(name='INIT VOICE', alg=0, fb=0, osc=1, lfo=[35, 0, 0, 0], wave=0, pms=3, sync=1, pr=[99] * 4, pl=[50] * 4, tr=24, op={1: dict(OFF, ol=99)})) * (32 - len(ps))
-    open(sys.argv[2], 'wb').write(b'\xF0\x43\x00\x09\x20\x00' + d + bytes([-sum(d) & 127, 0xF7]))
-    if len(sys.argv) > 4:
-        with open(sys.argv[3], 'w') as f:
-            f.write(f'// made by tools/squawk/bank.py from {sys.argv[1].split("/")[-1]}\nstatic const unsigned char {sys.argv[4]}[4096] = {{\n'); [f.write(','.join(map(str, d[i:i + 64])) + ',\n') for i in range(0, 4096, 64)]; f.write('};\n')
+    if sys.argv[1] == '--header':
+        with open(sys.argv[2], 'w') as f:
+            f.write(f'// made by tools/squawk/bank.py from banks/*.txt: the plugin\'s banks, 32 sounds of 128 bytes each\n#pragma once\n#include "song.h"\nconst uint8_t fm_banks[{len(sys.argv) - 3}][4096] = {{\n')
+            for a in sys.argv[3:]: d = bank(a)[1]; f.write('{\n' + ''.join(','.join(map(str, d[i:i + 64])) + ',\n' for i in range(0, 4096, 64)) + '},\n')
+            f.write('};\n')
+        return
+    ps, d = bank(sys.argv[1]); open(sys.argv[2], 'wb').write(b'\xF0\x43\x00\x09\x20\x00' + d + bytes([-sum(d) & 127, 0xF7]))
     print(len(ps), 'sounds:', ', '.join(p['name'] for p in ps))
 main()

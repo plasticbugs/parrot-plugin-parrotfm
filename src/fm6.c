@@ -77,6 +77,8 @@ int fm_syx(const uint8_t *d, size_t n, uint8_t *tmp, void (*got)(void *, const u
     return banks;
 }
 
+// The tables in level(), velocity() and curve() are from Music Synthesizer for Android, Copyright 2012 Google Inc., Apache
+// License 2.0 (tools/licenses/Apache-2.0.txt).
 // ---- the rules --------------------------------------------------------------------------------------------------------------
 static int level(int l) { static const uint8_t low[20] = {0, 5, 9, 13, 17, 20, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41, 42, 43, 45, 46}; return l < 20 ? low[l] : 28 + l; }
 static int velocity(int vel, int sens) {
@@ -155,6 +157,7 @@ void fm_on(fm_voice_t *v, const fm_patch_t *p, int note, int vel, float rate, in
     for (int k = 0; k < 6; k++) {
         const fm_op_t *o = &p->op[k]; fm_opv_t *w = &v->op[k]; const int ol = out_level(o, key, vel), rs = o->rs * x >> 3; int most = 0;
         for (int i = 0; i < 4; i++) { const int t = (level(o->l[i]) >> 1) * 64 + ol - 4256; w->to[i] = (t < 16 ? 16 : t) * ST; if (t > most) most = t; w->rate[i] = per_second((o->r[i] * 41 >> 6) + rs) * dt; }
+        if (w->rate[3] < 205.f * dt) w->rate[3] = 205.f * dt;                   // (let go of, the slowest took minutes: 20 s here)
         w->dead = most < 500;                                                   // never to be heard
         // a ratio of the note's frequency, or a frequency
         const float d = (float)(o->det - 7); w->fix = o->fix;
@@ -279,15 +282,18 @@ float SQ_HOT fm_tick(fm_voice_t *v, const fm_lfo_t *l, float oct, float wheel, i
     return over ? -1.f : (float)loud * (1.f / 134217728.f);
 }
 
-#define LR 10000.f
-float fm_loud(const fm_patch_t *p, int note, int vel) {                         // a third of a second of it, at a low rate
-    static int32_t x[32]; fm_voice_t v; fm_lfo_t l = {0}; uint32_t rnd = 1; note += p->tr - 24;
-    fm_lfo_set(&l, p); fm_on(&v, p, note, vel, LR, 32, &rnd, &l);
-    const float oct = ((float)note) * (1.f / 12.f) + 3.0313597f; float h1 = 0, h2 = 0, sum = 0, most = 0;
-    for (int t = 0; t < 104; t++) {
-        memset(x, 0, sizeof x); fm_lfo_tick(&l, 32.f / LR); fm_tick(&v, &l, oct, 0, 0, x); float e = 0;
+#define LR 10000.f                      // a low rate is enough
+void fm_loud_start(fm_loud_t *s, const fm_patch_t *p, int note, int vel) {
+    uint32_t rnd = 1; memset(s, 0, sizeof *s); note += p->tr - 24;
+    fm_lfo_set(&s->l, p); fm_on(&s->v, p, note, vel, LR, 32, &rnd, &s->l);
+    s->oct = (float)note * (1.f / 12.f) + 3.0313597f; s->left = 104;
+}
+bool fm_loud_run(fm_loud_t *s, int ticks) {
+    static int32_t x[32]; float h1 = s->h1, h2 = s->h2;
+    for (; ticks > 0 && s->left > 0; ticks--, s->left--) {
+        memset(x, 0, sizeof x); fm_lfo_tick(&s->l, 32.f / LR); if (fm_tick(&s->v, &s->l, s->oct, 0, 0, x) < 0) s->left = 1; float e = 0;
         for (int i = 0; i < 32; i++) { const float a = (float)x[i] * (1.f / 67108864.f); h1 += (a - h1) * .172f; const float b = a - h1; h2 += (b - h2) * .067f; const float c = b - h2; e += c * c; }       // less of what is below 300 Hz and 110 Hz, as an ear has it
-        sum += (e * (1.f / 32.f) - sum) * .08f; if (sum > most) most = sum;     // over about 40 ms
+        s->sum += (e * (1.f / 32.f) - s->sum) * .08f; if (s->sum > s->most) s->most = s->sum;        // over about 40 ms
     }
-    return sqrtf(most);
+    s->h1 = h1; s->h2 = h2; s->loud = sqrtf(s->most); return s->left <= 0;
 }

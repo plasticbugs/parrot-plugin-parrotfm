@@ -12,7 +12,7 @@
 #endif
 #define SQ_BLOCK  32                    // samples a block: notes start on one (1.6 ms)
 #define SQ_TICK   16                    // ...and a control tick
-#define SQ_TRACKS 11                    // the song's 8, and what is played live: a sound, drums, one-shots
+#define SQ_TRACKS 12                    // the song's 8, and what is played live: a sound (and the one before it, ringing out), drums, one-shots
 #define SQ_LIVE   8
 #define SQ_VOICES 14
 
@@ -79,7 +79,7 @@ typedef struct {
     float peak[SQ_TRACKS];              // each track's loudness, for a meter
     float duck, duckdec;
     float bus[SQ_TRACKS][SQ_BLOCK];
-    float dl[SQ_MAXSR + 16]; uint32_t dlp, dln; float dfb, dlp1, dhp1, dmix;
+    int16_t dl[SQ_MAXSR + 16]; uint32_t dlp, dln; float dfb, dlp1, dhp1, dmix;
     float rv[4][SQ_MAXSR / 20]; uint32_t rvn[4], rvp[4]; float rvl[4], rfb, rmix;
     float ch[SQ_MAXSR / 40]; uint32_t chp; float chph;
     float hp, hpx, comp, gain;

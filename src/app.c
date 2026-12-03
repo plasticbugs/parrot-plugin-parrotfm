@@ -1,3 +1,4 @@
+// app.c -- the instrument: what is played, the sounds, the picture and the list for the console
 #include "app.h"
 #include <math.h>
 #include <string.h>
@@ -7,7 +8,7 @@
 #include "song.h"
 
 enum { UP = 1, RIGHT = 2, DOWN = 4, LEFT = 8, FIRE_L = 16, FIRE_R = 32 };      // cvinput.h's
-enum { T_LIVE = SQ_LIVE, T_DRUM, T_SHOT };
+enum { T_LIVE = SQ_LIVE, T_LIVE2, T_DRUM, T_SHOT };
 enum { BLACK = 1, GREEN, LGREEN, DBLUE, LBLUE, DRED, CYAN, RED, LRED, DYELLOW, LYELLOW, DGREEN, MAGENTA, GRAY, WHITE };
 
 static sq_t q;
@@ -16,16 +17,43 @@ static dac_t d;
 static bool tuned, have_samples;
 static float note_late, note_per;
 
+// ---- the sounds: the song's, then banks of 32 FM ones -----------------------------
+#define BANKS 66                        // the song's, our two, and the card's
+static struct { const uint8_t *d; char name[13]; } bank[BANKS] = {{NULL, "SQUAWK"}, {fm_banks[0], "FM KEYS+BAND"}, {fm_banks[1], "FM STRANGE"}};
+static int nbanks = 3, bk, sound;       // and which one is played
+static int first = -1, mine = 3;        // the bank to start with, if not ours; and where the card's begin, in order of their names
+static struct { char name[11]; uint8_t kind, base; } cur;
+static bool chords;                     // the pads play chords with an FM sound
+static int live = T_LIVE;               // its track: the two take turns, so the sound before rings out as it was
+static fm_patch_t fmp[2]; static fm_loud_t lv; static bool levelling;
+
+static int sounds(int b) { return bank[b].d ? 32 : song_nsounds; }
+static void tidy(char *o, const char *t, int n) {                               // what the font has, and no spaces at the end
+    int k = 0; for (; k < n && t[k]; k++) { char c = t[k] & 127; if (c >= 'a' && c <= 'z') c -= 32; o[k] = c < 32 || c > 95 ? ' ' : c; }
+    while (k && o[k - 1] == ' ') k--; 
+    o[k] = 0;
+}
+static void sound_name(char o[11], int b, int n) { if (bank[b].d) tidy(o, (const char *)bank[b].d + n * FM_PACKED + 118, 10); else tidy(o, song_sounds[n].name, 10); }
+bool app_bank(const uint8_t *d, const char *name, int where) {
+    static int last; if (nbanks == BANKS) return false;
+    char t[13]; tidy(t, name, 12); int at = nbanks;
+    if (where == BANK_NEXT) while (at > last + 1) { bank[at] = bank[at - 1]; at--; }
+    if (where == BANK_SORT) while (at > mine && strcmp(bank[at - 1].name, t) > 0) { bank[at] = bank[at - 1]; at--; }
+    bank[at].d = d; strcpy(bank[at].name, t); nbanks++; last = at;
+    if (where == BANK_FIRST) { first = at; mine = nbanks; } else if (where == BANK_NEXT && at == mine && first >= 0 && mine == nbanks - 1) mine = nbanks;
+    return true;
+}
+
 // ---- playing --------------------------------------------------------------------
-static int sound;                       // which of song_sounds[]
-static float cut, cutv = 1;             // the live sound's filter: octaves from its own, as a factor (smoothed)
+static float cut, cutv = 1;             // the live sound's filter (an FM sound's brightness): octaves from its own, as a factor (smoothed)
 static float dj, djv;                   // -1 low-pass ... 0 none ... 1 high-pass
-static float bend;
+static float bend, wheel;
 static bool sustain;
 static uint8_t pend[128];               // MIDI notes let go of while the pedal is down
 static int8_t pad1 = -1, pad2 = -1;     // the keypads' pads, down now (0-11)
 static uint8_t pad1n[4];                // and the notes pad1 started
-static int mode;                        // 0 stopped, 1 the song, 2 the jam
+static int mode;                        // 0 stopped, 1 the song, 2 the FM one, 3 the jam
+static bool listing;                    // the list of sounds is up
 
 // a pad is the phone's order: 1-9, *, 0, #
 static int pad_of(int8_t key) { return key < 0 ? -1 : key == 0 ? 10 : key == 10 ? 9 : key == 11 ? 11 : key - 1; }
@@ -38,9 +66,8 @@ static const char *const drum_n[12] = {"KICK", "SNAR", "CLAP", "HAT", "OPEN", "T
 
 static int pad_notes(int p, uint8_t n[4]) {
     static const uint8_t scale[5] = {0, 3, 5, 7, 10};                          // D F G A C: in tune with every chord of the song
-    const song_sound_t *o = &song_sounds[sound];
-    if (o->kind == SND_CHORDS) { memcpy(n, chord[p], 4); return 4; }
-    n[0] = (uint8_t)(o->kind == SND_NOTES ? o->base + 12 * (p / 5) + scale[p % 5] : o->base + p);
+    if (cur.kind == SND_CHORDS) { memcpy(n, chord[p], 4); return 4; }
+    n[0] = (uint8_t)(cur.kind == SND_NOTES ? cur.base + 12 * (p / 5) + scale[p % 5] : cur.base + p);
     return 1;
 }
 
@@ -53,22 +80,46 @@ static void drum_on(int p, float vel) {
     q.patch[T_SHOT] = *o->p; q.lev[T_SHOT] = o->level; q.cutmul[T_SHOT] = 1;
     sq_on(&q, T_SHOT, note[p - 9], vel);
 }
-static void live_off(void) { for (int i = 0; i < 4; i++) if (pad1n[i]) sq_off(&q, T_LIVE, pad1n[i]); memset(pad1n, 0, sizeof pad1n); }
+static void live_off(void) { for (int i = 0; i < 4; i++) if (pad1n[i]) sq_off(&q, live, pad1n[i]); memset(pad1n, 0, sizeof pad1n); }
 static void live_on(int p) {
-    if (song_sounds[sound].kind == SND_DRUMS) { drum_on(p, .95f); return; }
-    if (q.patch[T_LIVE].type == SQ_SAMPLE && !have_samples) return;
+    if (cur.kind == SND_DRUMS) { drum_on(p, .95f); return; }
+    if (q.patch[live].type == SQ_SAMPLE && !have_samples) return;
     uint8_t n[4]; const int k = pad_notes(p, n);
-    if (song_sounds[sound].kind == SND_SLICES) sq_off(&q, T_LIVE, -1);
-    for (int i = 0; i < k; i++) { sq_on(&q, T_LIVE, n[i], .9f); pad1n[i] = n[i]; }
+    if (cur.kind == SND_SLICES) sq_off(&q, live, -1);
+    for (int i = 0; i < k; i++) { sq_on(&q, live, n[i], .9f); pad1n[i] = n[i]; }
 }
-static void pick_sound(int n) {
-    sound = (n + song_nsounds) % song_nsounds;
-    sq_off(&q, T_LIVE, -1); memset(pad1n, 0, sizeof pad1n);
-    if (song_sounds[sound].kind != SND_DRUMS) { q.patch[T_LIVE] = *song_sounds[sound].p; q.patch[T_LIVE].duck *= .5f; }
-    q.lev[T_LIVE] = song_sounds[sound].level;
-    cut = 0;
+#define FM_LOUD .15f                    // what fm_loud_run() would say of a sound at the song's level
+static void pick_sound(int b, int n) {
+    sq_off(&q, live, -1); memset(pad1n, 0, sizeof pad1n); memset(pend, 0, sizeof pend);
+    live = live == T_LIVE ? T_LIVE2 : T_LIVE;
+    for (int i = 0; i < SQ_VOICES; i++) if (q.v[i].on && q.v[i].track == live) q.v[i].on = 0;
+    bk = b; sound = n; cut = 0; cutv = 1; q.cutmul[live] = 1; q.wheel[live] = 0; levelling = false;
+    sound_name(cur.name, b, n);
+    if (bank[b].d) {
+        fm_patch_t *const f = &fmp[live - T_LIVE]; fm_unpack(f, bank[b].d + n * FM_PACKED);
+        const bool low = strstr(cur.name, "BASS") != NULL; sq_patch_t *const p = &q.patch[live]; memset(p, 0, sizeof *p);
+        p->type = SQ_FM; p->op6 = f; p->level = 1; p->duck = .12f; p->rev = low ? .03f : .24f; p->dly = low ? 0 : .14f;
+        int base = 62; if (low) { base = 38; for (int t = f->tr - 24; t <= -12; t += 12) base += 12; }      // (a bass written an octave up isn't played lower still)
+        cur.kind = chords && !low ? SND_CHORDS : SND_NOTES; cur.base = (uint8_t)base;
+        q.lev[live] = .5f; fm_loud_start(&lv, f, base + 7, 114); levelling = true;
+    } else {
+        const song_sound_t *const o = &song_sounds[n]; cur.kind = o->kind; cur.base = o->base;
+        if (o->kind != SND_DRUMS) { q.patch[live] = *o->p; q.patch[live].duck *= .5f; }
+        q.lev[live] = o->level;
+    }
+}
+static void level_run(void) {           // the FM sound's level, in the ten lists after it's picked
+    if (!levelling || !fm_loud_run(&lv, 11)) return;
+    float g = FM_LOUD / (lv.loud + 1e-4f); g = g > 2.5f ? 2.5f : g < .25f ? .25f : g;
+    q.lev[live] = cur.kind == SND_CHORDS ? g * .6f : g; levelling = false;
+}
+static void step_sound(int by) {        // the next one, on into the next bank
+    int b = bk, n = sound + by;
+    if (n < 0) { b = (b + nbanks - 1) % nbanks; n = sounds(b) - 1; } else if (n >= sounds(b)) { b = (b + 1) % nbanks; n = 0; }
+    pick_sound(b, n);
 }
 
+static bool redraw;                     // the sound changed, and the screen hasn't
 void app_midi(const uint8_t *m, int n) {
     if (!tuned || n < 1) return;
     const uint8_t st = m[0] & 0xF0, ch = m[0] & 15, a = n > 1 ? m[1] & 127 : 0, b = n > 2 ? m[2] & 127 : 0;
@@ -80,17 +131,20 @@ void app_midi(const uint8_t *m, int n) {
         return;
     }
     if (st == 0x90 && b) {
-        if (song_sounds[sound].kind == SND_DRUMS) { drum_on(a % 12, vel); return; }
-        if (q.patch[T_LIVE].type == SQ_SAMPLE && !have_samples) return;
-        pend[a] = 0; sq_on(&q, T_LIVE, a, vel);
+        if (cur.kind == SND_DRUMS) { drum_on(a % 12, vel); return; }
+        if (q.patch[live].type == SQ_SAMPLE && !have_samples) return;
+        pend[a] = 0; sq_on(&q, live, a, bank[bk].d ? (float)b / 127.f : vel);
     } else if (st == 0x80 || st == 0x90) {
-        if (sustain) pend[a] = 1; else sq_off(&q, T_LIVE, a);
+        if (sustain) pend[a] = 1; else sq_off(&q, live, a);
     } else if (st == 0xE0) bend = ((float)(a | b << 7) - 8192.f) / 4096.f;
-    else if (st == 0xC0) pick_sound(a);
+    else if (st == 0xC0) { if (a < sounds(bk)) { pick_sound(bk, a); redraw = true; } }
     else if (st == 0xB0) switch (a) {
-        case 1: case 74: cut = ((float)b - 64.f) / 64.f * 3.f; break;
-        case 64: sustain = b >= 64; if (!sustain) for (int i = 0; i < 128; i++) if (pend[i]) { pend[i] = 0; sq_off(&q, T_LIVE, i); } break;
-        case 120: case 123: sq_off(&q, T_LIVE, -1); break;
+        case 0: if (b < nbanks && b != bk) { pick_sound(b, 0); redraw = true; } break;                  // the bank, then the sound
+        case 1: if (bank[bk].d) { wheel = (float)b / 127.f; break; }                                    // vibrato; the filter for the others
+            cut = ((float)b - 64.f) / 64.f * 3.f; break;
+        case 74: cut = ((float)b - 64.f) / 64.f * 3.f; break;
+        case 64: sustain = b >= 64; if (!sustain) for (int i = 0; i < 128; i++) if (pend[i]) { pend[i] = 0; sq_off(&q, live, i); } break;
+        case 120: case 123: sq_off(&q, live, -1); break;
         default: break;
     }
 }
@@ -152,9 +206,9 @@ static void big(int col, int row, const char *t, const uint8_t *fg) {           
 }
 static void num(char *o, uint32_t v) { char t[12]; int n = 0; do t[n++] = (char)('0' + v % 10); while (v /= 10); while (n) *o++ = t[--n]; *o = 0; }
 
-#define SCOPE_ROW 4
-#define METER_ROW 9
-#define SOUND_ROW 14
+#define SCOPE_ROW 3
+#define METER_ROW 8
+#define SOUND_ROW 13
 #define SCOPE_ROWS 5
 static void scope(const float *x, int n) {                                      // n: 256 and some, to find a place to start
     int a = 0; for (int i = 1; i < n - 256; i++) if (x[i - 1] < 0 && x[i] >= 0) { a = i; break; }
@@ -177,7 +231,7 @@ static void meter(int t) {
 static void pads(void) {                                                        // the two keypads, as they are
     static const char *const name[12] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"};
     static const char *const nn[12] = {"C", "C#", "D", "EB", "E", "F", "F#", "G", "AB", "A", "BB", "B"};
-    const int kind = song_sounds[sound].kind;
+    const int kind = cur.kind;
     for (int p = 0; p < 12; p++) {
         char t[8]; uint8_t n[4]; const bool on = pad1 == p, on2 = pad2 == p;
         t[0] = name[p][0]; t[1] = 0;
@@ -190,26 +244,44 @@ static void pads(void) {                                                        
         field(17 + 5 * (p % 3), row, 4, on2 ? BLACK : (p ^ p / 3) & 1 ? LYELLOW : WHITE, on2 ? LYELLOW : DRED, drum_n[p]);
     }
 }
+static void count(char *o, int a, int b) { num(o, (uint32_t)a); strcat(o, "/"); num(o + strlen(o), (uint32_t)b); }
 static void sound_row(void) {
-    arrow(1, SOUND_ROW, 0); field(3, SOUND_ROW, 6, WHITE, BLACK, song_sounds[sound].name); arrow(10, SOUND_ROW, 1);
-    put(12, SOUND_ROW, GRAY, BLACK, "FILTER");
-    const int at = (int)lrintf((cut + 3.f) / 6.f * 87.f);
+    arrow(0, SOUND_ROW, 0); field(2, SOUND_ROW, 10, WHITE, BLACK, cur.name); arrow(12, SOUND_ROW, 1);
+    field(14, SOUND_ROW, 5, GRAY, BLACK, bank[bk].d ? "TONE" : "FILT");
+    const int at = (int)lrintf((cut + 3.f) / 6.f * 91.f);
     for (int c = 0; c < 12; c++) {
         uint8_t *w = want + (SOUND_ROW * 32 + 19 + c) * 8; memset(w, 0, 8); w[3] = w[4] = 0xFF; if (c == 5) w[2] = w[5] = 1; if (c == 6) w[2] = w[5] = 0x80;
         for (int x = at; x < at + 4; x++) if (x / 8 == c) for (int y = 0; y < 7; y++) w[y] |= (uint8_t)(0x80 >> (x & 7));
         memset(want + TABLE + (SOUND_ROW * 32 + 19 + c) * 8, CYAN << 4 | BLACK, 8);
     }
+    char t[12]; field(2, SOUND_ROW + 1, 12, LBLUE, BLACK, bank[bk].name); count(t, sound + 1, sounds(bk)); field(15, SOUND_ROW + 1, 6, GRAY, BLACK, t);
+}
+#define LIST_ROW 8
+static void sound_list(void) {                                                  // a bank's sounds: three columns of 11
+    char t[12]; arrow(0, LIST_ROW, 0); arrow(31, LIST_ROW, 1);
+    field(2, LIST_ROW, 13, LYELLOW, BLACK, bank[bk].name); strcpy(t, "BANK "); count(t + 5, bk + 1, nbanks); field(19, LIST_ROW, 11, GRAY, BLACK, t);
+    for (int i = 0; i < 33; i++) {
+        const int c = i / 11 * 11, r = LIST_ROW + 1 + i % 11; const bool on = i == sound;
+        t[0] = 0; if (i < sounds(bk)) sound_name(t, bk, i);
+        field(c, r, 10, on ? BLACK : WHITE, on ? LYELLOW : i < sounds(bk) ? DBLUE : BLACK, t);
+    }
 }
 static void status(void) {
-    static const char *const m[3] = {"STOPPED", "SONG", "JAM"};
+    static const char *const m[4] = {"STOPPED", "SONG 1", "SONG 2", "JAM"};
     field(15, 1, 8, mode ? LGREEN : LRED, BLACK, m[mode]);
-    field(15, 2, 8, WHITE, BLACK, mode == 1 ? song_part(&s) : mode ? "PLAY ON" : "");
+    field(15, 2, 8, WHITE, BLACK, mode == 3 ? "PLAY ON" : mode ? song_part(&s) : "");
     const int b = mode ? song_beat(&s) : -1;
     for (int i = 0; i < 4; i++) put(24 + i * 2, 1, i == b ? (i ? LYELLOW : LRED) : DBLUE, BLACK, "O");
     field(24, 2, 7, GRAY, BLACK, "112 BPM");
 }
 static void bottom(void) {
-    put(0, 22, GRAY, BLACK, "LEFT FIRE");  put(10, 22, WHITE, BLACK, "PLAY"); put(15, 22, GRAY, BLACK, "HOLD RIGHT"); put(26, 22, WHITE, BLACK, "REPEAT");
+    if (listing) {
+        field(0, 21, 11, GRAY, BLACK, " STICK"); field(11, 21, 21, WHITE, BLACK, "CHOOSE"); put(18, 21, GRAY, BLACK, "KEYPAD"); put(25, 21, WHITE, BLACK, "PLAY");
+        field(0, 22, 11, GRAY, BLACK, " LEFT FIRE"); field(11, 22, 21, WHITE, BLACK, "BACK"); if (bank[bk].d) { put(18, 22, GRAY, BLACK, "RIGHT"); put(24, 22, WHITE, BLACK, chords ? "NOTES" : "CHORDS"); }
+    } else {
+        field(0, 21, 32, WHITE, BLACK, "                     SOUND LIST"); put(11, 21, GRAY, BLACK, "HOLD LEFT");
+        field(0, 22, 32, GRAY, BLACK, "LEFT FIRE      HOLD RIGHT"); put(10, 22, WHITE, BLACK, "PLAY"); put(26, 22, WHITE, BLACK, "REPEAT");
+    }
     char t[33] = "LATE ", b[12]; num(t + 5, (uint32_t)note_late);
     field(0, 23, 11, note_late > 0 ? LRED : DBLUE, BLACK, t);
     if (note_per > 0) { num(b, (uint32_t)lrintf(note_per * 100.f)); const int n = (int)strlen(b); char o[24]; memcpy(o, b, (size_t)n - 2); o[n - 2] = '.'; memcpy(o + n - 1, b + n - 2, 2); strcpy(o + n + 1, " T"); num(b, (uint32_t)lrintf(3579545.f / note_per)); field(11, 23, 9, DBLUE, BLACK, o); strcat(b, " HZ"); field(22, 23, 10, DBLUE, BLACK, b); }
@@ -217,16 +289,46 @@ static void bottom(void) {
 }
 void app_note(int which, float v) { float *p = which ? &note_per : &note_late; if (*p != v) { *p = v; bottom(); } }
 
+static void middle(void) {                                                      // under the wave: the meters, the sound and the keypads, or the list
+    memset(want + METER_ROW * 256, 0, 13 * 256); memset(want + TABLE + METER_ROW * 256, WHITE << 4 | BLACK, 13 * 256);
+    if (listing) { sound_list(); bottom(); return; }
+    static const uint8_t mc[8] = {LRED, LYELLOW, LGREEN, CYAN, LRED, LYELLOW, LGREEN, CYAN};
+    for (int t = 0; t < 8; t++) { put(t < 4 ? 1 : 17, METER_ROW + (t & 3), GRAY, BLACK, track_n[t]); memset(want + TABLE + ((METER_ROW + (t & 3)) * 32 + (t < 4 ? 7 : 23)) * 8, mc[t] << 4 | DBLUE, 64); for (int c = 0; c < 8; c++) { uint8_t *k = want + TABLE + ((METER_ROW + (t & 3)) * 32 + (t < 4 ? 7 : 23) + c) * 8; k[0] = k[7] = k[6] = BLACK << 4 | BLACK; } }
+    put(1, 16, LBLUE, BLACK, "CONTROLLER 1"); put(17, 16, LRED, BLACK, "CONTROLLER 2");
+    sound_row(); pads(); bottom();
+}
 static void picture_start(void) {
     memset(want + TABLE, WHITE << 4 | BLACK, TABLE);
     for (int i = 0; i < 2 * TABLE; i++) shown[i] = (uint8_t)~want[i];
     static const uint8_t grad[8] = {LGREEN, LGREEN, LYELLOW, LYELLOW, LYELLOW, LRED, LRED, MAGENTA}; big(1, 1, "SQUAWK", grad);
     static const uint8_t sc[SCOPE_ROWS] = {LRED, LYELLOW, LGREEN, LYELLOW, LRED};
     for (int r = 0; r < SCOPE_ROWS; r++) memset(want + TABLE + (SCOPE_ROW + r) * 256, sc[r] << 4 | BLACK, 256);
-    static const uint8_t mc[8] = {LRED, LYELLOW, LGREEN, CYAN, LRED, LYELLOW, LGREEN, CYAN};
-    for (int t = 0; t < 8; t++) { put(t < 4 ? 1 : 17, METER_ROW + (t & 3), GRAY, BLACK, track_n[t]); memset(want + TABLE + ((METER_ROW + (t & 3)) * 32 + (t < 4 ? 7 : 23)) * 8, mc[t] << 4 | DBLUE, 64); for (int c = 0; c < 8; c++) { uint8_t *k = want + TABLE + ((METER_ROW + (t & 3)) * 32 + (t < 4 ? 7 : 23) + c) * 8; k[0] = k[7] = k[6] = BLACK << 4 | BLACK; } }
-    put(1, 16, LBLUE, BLACK, "CONTROLLER 1"); put(17, 16, LRED, BLACK, "CONTROLLER 2");
-    sound_row(); pads(); status(); bottom();
+    sound_name(cur.name, 0, 0); cur.base = song_sounds[0].base; middle(); status();
+}
+
+// ---- controller 1's stick and left fire ---------------------------------------------------
+#define AFTER 54                        // lists: a third of a second
+static bool again;                      // a key is down and the sound changed: play it again, once its level is known
+static void choose(int b, int n) { pick_sound(b, n); again = pad1 >= 0; redraw = true; }
+static void controls(uint8_t held) {
+    static uint8_t was; static int fl, rep; const uint8_t down = held & (uint8_t)~was; was = held;
+    // left fire: let go of soon, the music; held, the list. In the list it's the way back
+    if (down & FIRE_L) { if (listing) { listing = false; middle(); fl = 0; } else fl = 1; }
+    else if (fl && held & FIRE_L) { if (++fl > AFTER) { fl = 0; listing = true; middle(); } }
+    else if (fl) { fl = 0; mode = (mode + 1) % 4; if (mode) song_start(&s, &q, mode == 1 ? SONG_SONG : mode == 2 ? SONG_FM : SONG_JAM); else song_stop(&s); status(); }
+    // the stick: once, then over and over while it's held
+    const uint8_t st = held & 15; uint8_t go = down & 15; if (!st || go) rep = 0; else if (++rep >= AFTER) { go = st; rep -= 16; }
+    if (listing) {
+        int b = bk, n = sound; const int k = sounds(bk);
+        if (go & (UP | DOWN)) { const int c = n / 11 * 11, rows = k - c < 11 ? k - c : 11; n = c + (n - c + (go & UP ? rows - 1 : 1)) % rows; }
+        else if (go & LEFT) { if (n >= 11) n -= 11; else { b = (b + nbanks - 1) % nbanks; const int m = sounds(b); n += (m - 1) / 11 * 11; if (n >= m) n = m - 1; } }
+        else if (go & RIGHT) { if (n / 11 < (k - 1) / 11) { n += 11; if (n >= k) n = k - 1; } else { b = (b + 1) % nbanks; n %= 11; } }
+        if (b != bk || n != sound) choose(b, n);
+        if (down & FIRE_R && bank[bk].d) { chords = !chords; choose(bk, sound); }
+        return;
+    }
+    if (go & (LEFT | RIGHT)) { step_sound(go & RIGHT ? 1 : -1); again = pad1 >= 0; redraw = true; }
+    if (held & (UP | DOWN)) { cut += held & UP ? .022f : -.022f; cut = cut > 3 ? 3 : cut < -3 ? -3 : cut; }
 }
 
 // ---- the list -------------------------------------------------------------------------
@@ -266,35 +368,34 @@ static int picture(free_t *const *w, int n) {
 }
 
 void app_list(const app_in_t *in, uint8_t list[APP_LIST]) {
-    static uint8_t was1; static float sx[APP_N * 3];
+    static float sx[APP_N * 3];
     static float x[APP_N]; static uint8_t a[APP_N][3]; uint8_t nz[APP_N / SQ_TICK];          // (static: the stack is 4K)
     memset(x, 0, sizeof x);
     memset(nz, 15, sizeof nz);
     if (tuned) {
         // what is played
-        const uint8_t down = in->held1 & (uint8_t)~was1; was1 = in->held1;
-        if (down & FIRE_L) { mode = (mode + 1) % 3; if (mode) song_start(&s, &q, mode == 1 ? SONG_SONG : SONG_JAM); else song_stop(&s); status(); }
-        if (down & (LEFT | RIGHT)) { pick_sound(sound + (down & RIGHT ? 1 : -1)); sound_row(); pads(); }
-        if (in->held1 & (UP | DOWN)) { cut += in->held1 & UP ? .022f : -.022f; cut = cut > 3 ? 3 : cut < -3 ? -3 : cut; }
+        controls(in->held1);
         const int p1 = pad_of(in->key1), p2 = pad_of(in->key2);
-        if (p1 != pad1) { live_off(); pad1 = (int8_t)p1; if (p1 >= 0) live_on(p1); pads(); }
-        if (p2 != pad2) { pad2 = (int8_t)p2; if (p2 >= 0) drum_on(p2, .95f); pads(); }
-        cutv += (exp2f(cut) - cutv) * .2f; q.cutmul[T_LIVE] = cutv; q.bend[T_LIVE] = bend;
+        if (p1 != pad1) { live_off(); pad1 = (int8_t)p1; again = false; if (p1 >= 0) live_on(p1); if (!listing) pads(); }
+        if (p2 != pad2) { pad2 = (int8_t)p2; if (p2 >= 0) drum_on(p2, .95f); if (!listing) pads(); }
+        level_run(); if (again && !levelling) { again = false; if (pad1 >= 0) live_on(pad1); }
+        if (redraw) { redraw = false; if (listing) { sound_list(); bottom(); } else { sound_row(); pads(); } }
+        cutv += (exp2f(bank[bk].d ? cut * .5f : cut) - cutv) * .2f; q.cutmul[live] = cutv; q.bend[live] = bend; q.wheel[live] = wheel;
         dj = in->held2 & UP ? 1.f : in->held2 & DOWN ? -1.f : in->dj;
         dj *= .93f; q.throw_ = in->held2 & (LEFT | RIGHT) ? 1.f : 0.f;
-        const int rate = in->held1 & FIRE_R ? 2 : in->held2 & FIRE_L ? 4 : in->held2 & FIRE_R ? 8 : 0;
+        const int rate = in->held1 & FIRE_R && !listing ? 2 : in->held2 & FIRE_L ? 4 : in->held2 & FIRE_R ? 8 : 0;
         // the sound
         for (int i = 0; i < APP_N; i += SQ_BLOCK) { if (mode) song_run(&s); sq_block(&q, x + i); for (int k = 0; k < SQ_BLOCK / SQ_TICK; k++) nz[i / SQ_TICK + k] = rate ? 15 : q.psgv[k]; }
-        if (mode == 1 && s.done) { mode = 0; status(); }
+        if (mode && s.done) { mode = 0; status(); }
         mix_fx(x, rate);
         dac_block(&d, x, a);
     } else memset(a, 15, sizeof a);
     // the picture: one thing a list, so none of them costs much
     memmove(sx, sx + APP_N, 2 * APP_N * sizeof *sx); memcpy(sx + 2 * APP_N, x, sizeof x);
     static uint8_t turn, waited;
-    if (sent || ++waited > 24) { waited = 0; turn = (uint8_t)((turn + 1) % 3); if (turn == 0) for (int t = 0; t < 8; t++) meter(t); else scope(sx, 3 * APP_N); sent = false; }
+    if (sent || ++waited > 24) { waited = 0; turn = (uint8_t)((turn + 1) % 3); if (turn == 0 && !listing) for (int t = 0; t < 8; t++) meter(t); else scope(sx, 3 * APP_N); sent = false; }
     switch (lists % 6) {
-        case 3: { static float c0 = 99; if (fabsf(c0 - cut) > .05f) { c0 = cut; sound_row(); } break; }
+        case 3: { static float c0 = 99; if (fabsf(c0 - cut) > .05f) { c0 = cut; if (!listing) sound_row(); } break; }
         case 4: { static int b0 = -2, p0 = -1; const int b = mode ? song_beat(&s) : -1; if (b != b0 || s.sect != p0) { b0 = b; p0 = s.sect; status(); } break; }
         default: break;
     }
@@ -334,11 +435,16 @@ void app_start(int16_t *samples) {
     if (samples) { song_samples(samples); have_samples = true; }
     picture_start();
 }
+void *app_scratch(size_t n) { return n <= sizeof q ? (void *)&q : NULL; }
 void app_tune(float per, const float ladder[3][16]) {
     sq_init(&q, 3579545.f / per); q.gain = 1.9f;
     dac_init(&d, ladder, per, APP_GAP_T, 1.35f);
     q.patch[T_DRUM] = *song_sounds[song_nsounds - 1].p; q.lev[T_DRUM] = 1.15f;
     s.q = &q; s.done = true; s.steplen = 1;
     note_per = per; sq_tempo(&q, SONG_BPM, .75f, .42f);
-    tuned = true; pick_sound(0); sound_row(); pads(); bottom();
+    tuned = true; pick_sound(first >= 0 ? first : 0, 0); redraw = true; bottom();
 }
+#ifdef APP_TEST
+#include <stdio.h>
+void app_banks_say(void) { printf("banks:"); for (int i = 0; i < nbanks; i++) { char a[11], b[11]; sound_name(a, i, 0); sound_name(b, i, sounds(i) - 1); printf("%s%s (%s to %s)", i == bk ? " *" : " ", bank[i].name, a, b); } printf("\n"); }
+#endif

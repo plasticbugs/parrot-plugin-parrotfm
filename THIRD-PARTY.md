@@ -8,6 +8,7 @@ their original licenses:
 
 | Where | What | License |
 |---|---|---|
+| `src/fm6.c` | the tables for velocity, level and keyboard scaling (`velocity()`, `level()`, `curve()`), from [Music Synthesizer for Android](https://github.com/google/music-synthesizer-for-android) (Copyright 2012 Google Inc.). The rest of the file is new. | Apache 2.0 (`tools/licenses/Apache-2.0.txt`) |
 | `sdk/firmware/revc/sdk/tinyusb/` | [TinyUSB](https://github.com/hathach/tinyusb) (Ha Thach and contributors), with the cart's fixes, listed in its `VENDORED.md` | MIT (`sdk/firmware/revc/sdk/tinyusb/LICENSE`) |
 | `sdk/firmware/revc/sdk/xinput.c`, `xinput.h` and the Xbox pads' driver in `cvpad.c` | ported from [OGX-Mini](https://github.com/wiredopposite/OGX-Mini)'s wired host drivers (Copyright (c) 2024 wiredOpposite, (c) 2024 OpenStickCommunity, (c) 2021 Jason Skuby, (c) 2020 Ryan Wendland), in C | MIT (in `xinput.c`) |
 | `sdk/firmware/revc/midihello/tinyusb_fix/hub.c` | TinyUSB 0.18's hub driver with one fix (used only when a plugin builds against the pico-sdk's TinyUSB) | MIT (its header) |

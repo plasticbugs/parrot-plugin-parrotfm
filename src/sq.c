@@ -265,8 +265,8 @@ void SQ_HOT sq_block(sq_t *q, float out[SQ_BLOCK]) {
         for (int j = 0; j < 2; j++) { const float d = j ? d2 : d1; const int n = (int)d; const float f = d - (float)n; uint32_t a = q->chp + chn - (uint32_t)n; if (a >= chn) a -= chn; const uint32_t b = a ? a - 1 : chn - 1; w += (q->ch[a] * (1.f - f) + q->ch[b] * f) * .55f; }
         if (++q->chp == chn) q->chp = 0;
         // echo, darker each time round
-        float e = q->dl[q->dlp]; q->dlp1 += (e - q->dlp1) * .42f; q->dhp1 += (q->dlp1 - q->dhp1) * .03f; e = q->dlp1 - q->dhp1;
-        q->dl[q->dlp] = sat(sd[i] + e * q->dfb); if (++q->dlp >= q->dln) q->dlp = 0;
+        float e = (float)q->dl[q->dlp] * (1.f / 32767.f); q->dlp1 += (e - q->dlp1) * .42f; q->dhp1 += (q->dlp1 - q->dhp1) * .03f; e = q->dlp1 - q->dhp1;
+        q->dl[q->dlp] = (int16_t)(sat(sd[i] + e * q->dfb) * 32767.f); if (++q->dlp >= q->dln) q->dlp = 0;
         // reverb: four lines mixed into each other
         float r[4]; for (int j = 0; j < 4; j++) { const float y = q->rv[j][q->rvp[j]]; q->rvl[j] += (y - q->rvl[j]) * .55f; r[j] = q->rvl[j]; }
         const float h = (r[0] + r[1] + r[2] + r[3]) * .5f, in = (sr[i] + e * .25f * q->dmix) * .5f;

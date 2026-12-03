@@ -46,7 +46,9 @@ void fm_off(fm_voice_t *v);
 // vibrato; tone: steps for the modulators (256: twice as much). How loud it is, 0-1; below 0: it's over.
 float fm_tick(fm_voice_t *v, const fm_lfo_t *l, float oct, float wheel, int tone, int32_t *out);
 // How loud a sound is, about as an ear has it, from its first third of a second: for playing every bank's sounds at one
-// level. Not while there's sound to make: it takes about 5 ms on the cart.
-float fm_loud(const fm_patch_t *p, int note, int vel);
+// level. It plays the note to itself, a few ticks at a time (fm_loud_run(): true at the end, with loud in it).
+typedef struct { fm_voice_t v; fm_lfo_t l; float oct, h1, h2, sum, most, loud; int left; } fm_loud_t;
+void fm_loud_start(fm_loud_t *s, const fm_patch_t *p, int note, int vel);
+bool fm_loud_run(fm_loud_t *s, int ticks);
 // The banks in a file: calls got() for each (32 packed sounds). The single sounds of a file make a bank together.
 int fm_syx(const uint8_t *d, size_t n, uint8_t *tmp /* FM_BANK */, void (*got)(void *, const uint8_t *, int count), void *arg);
