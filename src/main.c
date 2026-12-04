@@ -1,4 +1,4 @@
-// Squawk: the cart's side. The instrument is app.c (the engine sq.c, the
+// Scarlet FM: the cart's side. The instrument is app.c (the engine sq.c, the
 // volumes dac.c, the music song.c); the console runs kernel/synthkernel.asm.
 #include <math.h>
 #include <string.h>
@@ -20,7 +20,7 @@
 static uint8_t list[APP_LIST];
 
 static void leave_note(uint32_t late, float per) {          // the menu's bottom line after RESET
-    char t[33] = "SQUAWK LATE "; int n = 12; char d[12]; int k = 0;
+    char t[33] = "SCARLET LATE "; int n = 13; char d[12]; int k = 0;
     do d[k++] = (char)('0' + late % 10); while (late /= 10);
     while (k) t[n++] = d[--k];
     t[n++] = ' '; uint32_t v = (uint32_t)(per * 100.f + .5f);
@@ -42,7 +42,7 @@ int main(void) {
     }
     cvf_publish(list, sizeof list);
     cvd_start();
-    cvf_note("SQUAWK");
+    cvf_note("SCARLET FM");
     cvd_stage(1);
     const bool ram = cvpsram_init();
     app_start(ram ? (int16_t *)CVPSRAM_CACHED : NULL);

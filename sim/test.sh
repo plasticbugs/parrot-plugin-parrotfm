@@ -120,12 +120,12 @@ tree() {
 # add what your plugin's log must show, as grep -E patterns:
 # its note ('note "Saved"'), PSG bytes ('psg 9F'), MIDI ('midi 90 3C'). A
 # pattern that starts with ! must not show ('!psg.* F0').
-if wanted squawk; then
-    run squawk "$kit/src" --ms 3000 --script "500:joy=up+fire 900:joy= 1200:key=5 1500:key= 2000:joy=fire2 2300:joy= 2400:joy2=left+fire 2600:joy2= 2700:key2=3 2900:key2="
+if wanted scarlet; then
+    run scarlet "$kit/src" --ms 3000 --script "500:joy=up+fire 900:joy= 1200:key=5 1500:key= 2000:joy=fire2 2300:joy= 2400:joy2=left+fire 2600:joy2= 2700:key2=3 2900:key2="
     expect 'back to the menu'
 fi
-if wanted squawk-usb; then
-    run squawk-usb "$kit/src" --ms 4000 --script "2000:pad=south+l 2100:lstick=1500,-900 2200:rstick=-2048,2047 2400:pad=east+up 3300:midiin=90,3C,64 3400:midiin=B0,07,64 3800:snap=usb"
+if wanted scarlet-usb; then
+    run scarlet-usb "$kit/src" --ms 4000 --script "2000:pad=south+l 2100:lstick=1500,-900 2200:rstick=-2048,2047 2400:pad=east+up 3300:midiin=90,3C,64 3400:midiin=B0,07,64 3800:snap=usb"
     expect 'usb: the port is a host' 'back to the menu'
 fi
 # ---- the examples ----

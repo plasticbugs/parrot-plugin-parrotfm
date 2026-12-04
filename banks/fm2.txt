@@ -1,4 +1,4 @@
-# Squawk's FM bank 2: what only FM does. Our own sounds.
+# Scarlet FM's FM bank 2: what only FM does. Our own sounds.
 = GLASS PAD alg=5 fb=2 lfo=24,30,9,10,sine pms=2
 1 f=1 d=-5 r=40,34,20,34 l=99,94,92,0 ol=97 a=1
 2 f=7 r=36,28,20,34 l=99,80,66,0 ol=56 v=2

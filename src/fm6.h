@@ -42,11 +42,12 @@ void fm_lfo_tick(fm_lfo_t *l, float dt);
 float fm_top(const fm_patch_t *p, int note, int vel);
 void fm_on(fm_voice_t *v, const fm_patch_t *p, int note, int vel, float rate, int tick, uint32_t *rng, fm_lfo_t *l);
 void fm_off(fm_voice_t *v);
-// a tick, added to out: the level of a note is 2^26 at most. oct: the note's pitch now, in octaves from 1 Hz; wheel 0-1:
+// a tick, added to out: the level of a note is about 2^26, and up to 1.84 times that for a sound that's louder the harder
+// it's hit. oct: the note's pitch now, in octaves from 1 Hz; wheel 0-1:
 // vibrato; tone: steps for the modulators (256: twice as much). How loud it is, 0-1; below 0: it's over.
 float fm_tick(fm_voice_t *v, const fm_lfo_t *l, float oct, float wheel, int tone, int32_t *out);
-// How loud a sound is, about as an ear has it, from its first third of a second: for playing every bank's sounds at one
-// level. It plays the note to itself, a few ticks at a time (fm_loud_run(): true at the end, with loud in it).
+// How loud a sound gets, about as an ear has it, in its first third of a second, or in four seconds if it's still changing
+// by then: for playing every bank's sounds at one level. It plays the note to itself, a few ticks at a time (fm_loud_run(): true at the end, with loud in it).
 typedef struct { fm_voice_t v; fm_lfo_t l; float oct, h1, h2, sum, most, loud; int left; } fm_loud_t;
 void fm_loud_start(fm_loud_t *s, const fm_patch_t *p, int note, int vel);
 bool fm_loud_run(fm_loud_t *s, int ticks);

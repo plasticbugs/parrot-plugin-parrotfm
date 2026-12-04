@@ -5,6 +5,7 @@
 
 #include "dac.h"
 #include "font8.h"
+#include "logo.h"
 #include "song.h"
 
 enum { UP = 1, RIGHT = 2, DOWN = 4, LEFT = 8, FIRE_L = 16, FIRE_R = 32 };      // cvinput.h's
@@ -19,7 +20,7 @@ static float note_late, note_per;
 
 // ---- the sounds: the song's, then banks of 32 FM ones -----------------------------
 #define BANKS 66                        // the song's, our two, and the card's
-static struct { const uint8_t *d; char name[13]; } bank[BANKS] = {{NULL, "SQUAWK"}, {fm_banks[0], "FM KEYS+BAND"}, {fm_banks[1], "FM STRANGE"}};
+static struct { const uint8_t *d; char name[13]; } bank[BANKS] = {{NULL, "SCARLET"}, {fm_banks[0], "FM KEYS+BAND"}, {fm_banks[1], "FM STRANGE"}};
 static int nbanks = 3, bk, sound;       // and which one is played
 static int first = -1, mine = 3;        // the bank to start with, if not ours; and where the card's begin, in order of their names
 static struct { char name[11]; uint8_t kind, base; } cur;
@@ -97,7 +98,7 @@ static void pick_sound(int b, int n) {
     sound_name(cur.name, b, n);
     if (bank[b].d) {
         fm_patch_t *const f = &fmp[live - T_LIVE]; fm_unpack(f, bank[b].d + n * FM_PACKED);
-        const bool low = strstr(cur.name, "BASS") != NULL; sq_patch_t *const p = &q.patch[live]; memset(p, 0, sizeof *p);
+        const bool low = strstr(cur.name, "BASS") || strstr(cur.name, "FRETLESS"); sq_patch_t *const p = &q.patch[live]; memset(p, 0, sizeof *p);
         p->type = SQ_FM; p->op6 = f; p->level = 1; p->duck = .12f; p->rev = low ? .03f : .24f; p->dly = low ? 0 : .14f;
         int base = 62; if (low) { base = 38; for (int t = f->tr - 24; t <= -12; t += 12) base += 12; }      // (a bass written an octave up isn't played lower still)
         cur.kind = chords && !low ? SND_CHORDS : SND_NOTES; cur.base = (uint8_t)base;
@@ -108,9 +109,9 @@ static void pick_sound(int b, int n) {
         q.lev[live] = o->level;
     }
 }
-static void level_run(void) {           // the FM sound's level, in the ten lists after it's picked
+static void level_run(void) {           // the FM sound's level, in the 10 to 15 lists after it's picked
     if (!levelling || !fm_loud_run(&lv, 11)) return;
-    float g = FM_LOUD / (lv.loud + 1e-4f); g = g > 2.5f ? 2.5f : g < .25f ? .25f : g;
+    float g = FM_LOUD / (lv.loud + 1e-4f); g = g > 2.5f ? 2.5f : g < .18f ? .18f : g;
     q.lev[live] = cur.kind == SND_CHORDS ? g * .6f : g; levelling = false;
 }
 static void step_sound(int by) {        // the next one, on into the next bank
@@ -198,12 +199,8 @@ static void arrow(int col, int row, int right) {                                
     memcpy(want + (row * 32 + col) * 8, right ? r : l, 8); memset(want + TABLE + (row * 32 + col) * 8, LYELLOW << 4 | BLACK, 8);
 }
 static void field(int col, int row, int w, int fg, int bg, const char *t) { char b[33]; int n = 0; for (; n < w && t[n]; n++) b[n] = t[n]; for (; n < w; n++) b[n] = ' '; b[n] = 0; put(col, row, fg, bg, b); }
-static void big(int col, int row, const char *t, const uint8_t *fg) {           // twice the size, a colour a line pair
-    for (; *t; t++, col += 2) for (int y = 0; y < 16; y++) {
-        const uint8_t b = font8[*t - 32][y / 2]; uint32_t w = 0; for (int i = 0; i < 8; i++) if (b >> i & 1) w |= 3u << (2 * i);
-        const int at = ((row + y / 8) * 32 + col) * 8 + (y & 7);
-        want[at] = (uint8_t)(w >> 8); want[at + 8] = (uint8_t)w; want[TABLE + at] = want[TABLE + at + 8] = (uint8_t)(fg[y / 2] << 4 | BLACK);
-    }
+static void title(void) {
+    for (int r = 0; r < 2; r++) for (int i = 0; i < LOGO_W * 8; i++) { const int at = ((1 + r) * 32 + 1) * 8 + i; want[at] = logo[r][i]; want[TABLE + at] = (uint8_t)(logo_fg[i / 8 >= LOGO_FM][r * 8 + (i & 7)] << 4 | BLACK); }
 }
 static void num(char *o, uint32_t v) { char t[12]; int n = 0; do t[n++] = (char)('0' + v % 10); while (v /= 10); while (n) *o++ = t[--n]; *o = 0; }
 
@@ -272,8 +269,8 @@ static void sound_list(void) {                                                  
 }
 static void status(void) {
     static const char *const m[4] = {"STOPPED", "SONG 1", "SONG 2", "JAM"};
-    field(15, 1, 8, mode ? LGREEN : LRED, BLACK, m[mode]);
-    field(15, 2, 8, WHITE, BLACK, mode == 3 ? "PLAY ON" : mode ? song_part(&s) : "");
+    field(16, 1, 7, mode ? LGREEN : LRED, BLACK, m[mode]);
+    field(16, 2, 7, WHITE, BLACK, mode == 3 ? "PLAY ON" : mode ? song_part(&s) : "");
     const int b = mode ? song_beat(&s) : -1;
     for (int i = 0; i < 4; i++) put(24 + i * 2, 1, i == b ? (i ? LYELLOW : LRED) : DBLUE, BLACK, "O");
     field(24, 2, 7, GRAY, BLACK, "112 BPM");
@@ -304,7 +301,7 @@ static void middle(void) {                                                      
 static void picture_start(void) {
     memset(want + TABLE, WHITE << 4 | BLACK, TABLE);
     for (int i = 0; i < 2 * TABLE; i++) shown[i] = (uint8_t)~want[i];
-    static const uint8_t grad[8] = {LGREEN, LGREEN, LYELLOW, LYELLOW, LYELLOW, LRED, LRED, MAGENTA}; big(1, 1, "SQUAWK", grad);
+    title();
     static const uint8_t sc[SCOPE_ROWS] = {LRED, LYELLOW, LGREEN, LYELLOW, LRED};
     for (int r = 0; r < SCOPE_ROWS; r++) memset(want + TABLE + (SCOPE_ROW + r) * 256, sc[r] << 4 | BLACK, 256);
     sound_name(cur.name, 0, 0); cur.base = song_sounds[0].base; middle(); status();

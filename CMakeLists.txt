@@ -1,13 +1,13 @@
-# Squawk: A synth, sampler and drum machine for the ColecoVision.
+# Scarlet FM: A synth, sampler and drum machine for the ColecoVision.
 #
 #   cmake -B build -G Ninja -DPICO_SDK_PATH=$HOME/pico-sdk
-#   ninja -C build                     -> build/SQUAWK.CVP
+#   ninja -C build                     -> build/SCARLET.CVP
 #
 # and copy the .CVP into the card's /PLUGINS folder (docs/getting-started.md).
 # Made by tools/new-plugin.py.
 cmake_minimum_required(VERSION 3.13)
 include(cmake/parrotcart.cmake)
-project(squawk C CXX ASM)
+project(scarlet C CXX ASM)
 parrotcart_init()
 
 # The same source makes the same file, whenever and wherever it's built (your
@@ -17,7 +17,7 @@ set(BUILD_EPOCH 1796256000)
 set(CMAKE_C_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUILD_EPOCH})
 set(CMAKE_CXX_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUILD_EPOCH})
 
-add_executable(squawk src/main.c src/app.c src/sq.c src/song.c src/dac.c src/fm6.c src/card.c)
+add_executable(scarlet src/main.c src/app.c src/sq.c src/song.c src/dac.c src/fm6.c src/card.c)
 # the sound is made for speed, and its floats needn't be exact
 set_source_files_properties(src/app.c src/sq.c src/dac.c src/song.c src/fm6.c PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math;-fno-data-sections")
 
@@ -30,9 +30,9 @@ add_custom_command(
     COMMAND python3 ${PARROTCART_SDK}/sdplayer/bin2c.py ${SYNTHK}/synthkernel.bin synthkernel_bin ${SYNTHK}/synthkernel.h
     WORKING_DIRECTORY ${SYNTHK}
     DEPENDS src/kernel/synthkernel.asm)
-target_sources(squawk PRIVATE ${SYNTHK}/synthkernel.h)
-target_include_directories(squawk PRIVATE ${SYNTHK})
-parrotcart_frames(squawk CONTROLLER2)   # a whole picture every TV frame: the frame kernel,
+target_sources(scarlet PRIVATE ${SYNTHK}/synthkernel.h)
+target_include_directories(scarlet PRIVATE ${SYNTHK})
+parrotcart_frames(scarlet CONTROLLER2)   # a whole picture every TV frame: the frame kernel,
                                   # reading the console's controller 2 too (cvf_input2)
 
 # The features (docs/features.md). Each one links its code, sets up the
@@ -43,10 +43,10 @@ parrotcart_frames(squawk CONTROLLER2)   # a whole picture every TV frame: the fr
 #   CARD                          the card: files and saves (a plugin with
 #                                 OPENS needs it to read its file)
 # To add one later, add its word here and its code to src/main.c.
-cvcart_features(squawk PADS MIDI_IN PSRAM CARD)
+cvcart_features(scarlet PADS MIDI_IN PSRAM CARD)
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(squawk ID parrotcart.squawk NAME "Squawk" VERSION 0.0.2 BY "Parrot Cart"
-              HOME /SQUAWK OPENS .syx USES standalone
-              ICON src/icon.txt README README.md FILE SQUAWK.CVP)
+cvcart_plugin(scarlet ID parrotcart.scarlet NAME "Scarlet FM" VERSION 0.0.3 BY "Parrot Cart"
+              HOME /SCARLET OPENS .syx USES standalone
+              ICON src/icon.txt README README.md FILE SCARLET.CVP)

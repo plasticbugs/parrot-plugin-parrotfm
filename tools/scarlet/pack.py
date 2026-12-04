@@ -12,7 +12,7 @@ def enc(x):
     i = bisect.bisect_left(VAL, x); c = [j for j in (i - 1, i) if 0 <= j < 256]
     return TAB[min(c, key=lambda j: abs(VAL[j] - x))][1]
 src = open(sys.argv[1]).read(); h = open(sys.argv[2], "w")
-h.write("// made by tools/squawk/pack.py from mksamples.py's samples (all of them made from nothing)\n#pragma once\n#include \"sq.h\"\n"); names = []
+h.write("// made by tools/scarlet/pack.py from mksamples.py's samples (all of them made from nothing)\n#pragma once\n#include \"sq.h\"\n"); names = []
 for name, n, data in re.findall(r"static const int16_t (\w+)_d\[(\d+)\] = \{([^}]*)\}", src):
     x = [int(v) for v in data.split(",")]; b = [enc(v) for v in x]; names.append(name)
     e = sum((dec(c) - v) ** 2 for c, v in zip(b, x)); print(f"{name}: {n} bytes, {10 * math.log10(sum(v * v for v in x) / max(e, 1)):.1f} dB")

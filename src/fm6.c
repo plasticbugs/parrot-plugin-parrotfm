@@ -178,8 +178,7 @@ void fm_on(fm_voice_t *v, const fm_patch_t *p, int note, int vel, float rate, in
 void fm_off(fm_voice_t *v) { if (!v->gate) return; v->gate = 0; v->pst = 3; for (int k = 0; k < 6; k++) { v->op[k].wait = 0; stage(&v->op[k], GO); } }
 
 // an envelope's tick when it isn't just falling: up, or from one stage to the next
-static void SQ_HOT envelope(fm_opv_t *o) {
-    float dt = 1;
+static void SQ_HOT envelope(fm_opv_t *o, float dt) {                           // dt: ticks
     while (dt > 0 && o->st != HOLD) {
         const int e = o->st == GO ? 3 : o->st; const int32_t t = o->to[e];
         if (e == 3 && o->lvl == t) {                                            // let go of, and there
@@ -248,7 +247,7 @@ float SQ_HOT fm_tick(fm_voice_t *v, const fm_lfo_t *l, float oct, float wheel, i
     for (int k = 0; k < 6; k++) {
         fm_opv_t *o = &v->op[k]; if (o->dead) { g0[k] = dg[k] = 0; continue; }
         const int32_t y = o->lvl - o->step;                                     // most of the time it's falling and not there yet, or held
-        if (y > o->goal && !(o->wait > 0)) o->lvl = y; else envelope(o);
+        if (y > o->goal && !(o->wait > 0)) o->lvl = y; else envelope(o, 1);
         int x = o->lvl >> 16;
         if (o->ams) x -= (x * am[o->ams]) >> 16;
         if (o->car) { x -= v->share; if (o->lvl > 700 * ST || o->st < HOLD || o->to[3] > 700 * ST || (o->st == GO && o->lvl > o->to[3])) over = false; }
@@ -283,17 +282,25 @@ float SQ_HOT fm_tick(fm_voice_t *v, const fm_lfo_t *l, float oct, float wheel, i
 }
 
 #define LR 10000.f                      // a low rate is enough
+#define FIRST 104                       // ticks: a third of a second, then if it's still changing
+#define LATER 60                        // these, SKIP ticks apart: to four seconds
+#define SKIP 19.f
 void fm_loud_start(fm_loud_t *s, const fm_patch_t *p, int note, int vel) {
     uint32_t rnd = 1; memset(s, 0, sizeof *s); note += p->tr - 24;
     fm_lfo_set(&s->l, p); fm_on(&s->v, p, note, vel, LR, 32, &rnd, &s->l);
-    s->oct = (float)note * (1.f / 12.f) + 3.0313597f; s->left = 104;
+    s->oct = (float)note * (1.f / 12.f) + 3.0313597f; s->left = FIRST + LATER;
 }
 bool fm_loud_run(fm_loud_t *s, int ticks) {
     static int32_t x[32]; float h1 = s->h1, h2 = s->h2;
     for (; ticks > 0 && s->left > 0; ticks--, s->left--) {
+        const bool later = s->left <= LATER;
+        if (later) {
+            bool still = true; for (int k = 0; k < 6; k++) { fm_opv_t *o = &s->v.op[k]; if (o->dead) continue; if (o->st < HOLD) still = false; envelope(o, SKIP); }
+            if (still && s->left > 12) s->left = 12;                            // (time for the sum to get there)
+        }
         memset(x, 0, sizeof x); fm_lfo_tick(&s->l, 32.f / LR); if (fm_tick(&s->v, &s->l, s->oct, 0, 0, x) < 0) s->left = 1; float e = 0;
         for (int i = 0; i < 32; i++) { const float a = (float)x[i] * (1.f / 67108864.f); h1 += (a - h1) * .172f; const float b = a - h1; h2 += (b - h2) * .067f; const float c = b - h2; e += c * c; }       // less of what is below 300 Hz and 110 Hz, as an ear has it
-        s->sum += (e * (1.f / 32.f) - s->sum) * .08f; if (s->sum > s->most) s->most = s->sum;        // over about 40 ms
+        s->sum += (e * (1.f / 32.f) - s->sum) * (later ? .25f : .08f); if (s->sum > s->most) s->most = s->sum;        // over about 40 ms
     }
     s->h1 = h1; s->h2 = h2; s->loud = sqrtf(s->most); return s->left <= 0;
 }

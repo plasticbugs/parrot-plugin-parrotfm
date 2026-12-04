@@ -6,7 +6,7 @@
 #include "cvsd.h"
 #include "fm6.h"
 
-#define FOLDER "/SQUAWK"
+#define FOLDER "/SCARLET"
 #define FILE_MAX 0x20000                // of a file, what is read: 30 banks
 typedef struct { fs_t fs; fs_dir_t dir; fs_file_t e; char name[13]; bool first; int n; uint8_t *at, *end; } work_t;
 

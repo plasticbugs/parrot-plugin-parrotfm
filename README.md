@@ -1,4 +1,4 @@
-# Squawk
+# Scarlet FM
 
 A synth, sampler and drum machine for the ColecoVision.
 
@@ -22,9 +22,9 @@ In the list of sounds, the stick moves, and going off the left or right side cha
 
 ## Sound banks
 
-Squawk reads FM sound banks made for the six-operator keyboards of the 1980s. Put the `.SYX` files in a folder called `SQUAWK` on the card. Each bank has 32 sounds, and Squawk reads up to 63 banks. You can also start Squawk by opening a `.SYX` file in the cart's menu.
+Scarlet FM reads FM sound banks made for the six-operator keyboards of the 1980s. Put the `.SYX` files in a folder called `SCARLET` on the card. Each bank has 32 sounds, and Scarlet FM reads up to 63 banks. It doesn't look in folders inside `SCARLET`, so you can keep more banks in those. Open one in the cart's menu and Scarlet FM starts with it.
 
-The 64 FM sounds that come with Squawk are in `banks/` too, as text and as `.SYX` files.
+The 64 FM sounds that come with Scarlet FM are in `banks/` too, as text and as `.SYX` files.
 
 ## What it needs
 
@@ -46,7 +46,7 @@ MIT. See LICENSE. THIRD-PARTY.md lists the parts that came from other projects.
 
 ## Building
 
-To build `build/SQUAWK.CVP`:
+To build `build/SCARLET.CVP`:
 
 ```sh
 cmake -B build -G Ninja \
@@ -55,6 +55,6 @@ ninja -C build
 ```
 
 - docs/getting-started.md: installing the tools, and using the card
-- test/squawk.sh: this plugin's tests (the FM voice, the card, the cart's loop, the bus, what it costs)
-- tools/squawk/bank.py: makes a bank from text
+- test/scarlet.sh: this plugin's tests (the FM voice, the card, the cart's loop, the bus, what it costs)
+- tools/scarlet/bank.py: makes a bank from text
 - test/app.sh: what it plays and shows for a script of inputs, through MAME

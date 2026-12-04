@@ -1,4 +1,4 @@
-// render.c SCRIPT SECONDS OUT.lists -- the app's lists for a script of inputs, for tools/squawk/play.lua in MAME
+// render.c SCRIPT SECONDS OUT.lists -- the app's lists for a script of inputs, for tools/scarlet/play.lua in MAME
 // (its chip's ideal 2 dB steps, its 179 T a sample). SCRIPT: "ms:thing=value ...", things joy1 joy2 (u d l r a b),
 // key1 key2 (0-9 * #, or - to let go), dj (-1 to 1), midi (hex bytes, joined by +). Also OUT.f32 nothing: MAME records.
 #include <math.h>
@@ -6,11 +6,21 @@
 #include <stdlib.h>
 #include <string.h>
 #include "app.h"
+#include "fm6.h"
 static int16_t mem[140000];
+static char name[13];
+static void got(void *a, const uint8_t *d, int n) { (void)a; uint8_t *m = calloc(1, FM_BANK); memcpy(m, d, (size_t)n * FM_PACKED); app_bank(m, name, BANK_SORT); }
+static void banks(char *files) {                // BANKS="a.syx b.syx": as if they were on the card
+    for (char *t = strtok(files, " "); t; t = strtok(NULL, " ")) {
+        static uint8_t b[131072], tmp[FM_BANK]; FILE *f = fopen(t, "rb"); if (!f) { perror(t); exit(1); } const size_t n = fread(b, 1, sizeof b, f); fclose(f);
+        const char *s = strrchr(t, '/'); snprintf(name, sizeof name, "%s", s ? s + 1 : t); name[strcspn(name, ".")] = 0; fm_syx(b, n, tmp, got, NULL);
+    }
+}
 int main(int argc, char **argv) {
     if (argc < 4) return 2;
     const float per = argc > 4 ? (float)atof(argv[4]) : 179.2f; const double ms = APP_N * per / 3579.545;
     float ladder[3][16]; for (int c = 0; c < 3; c++) for (int i = 0; i < 16; i++) ladder[c][i] = i == 15 ? 0 : powf(10.f, -.1f * (float)i);
+    if (getenv("BANKS")) banks(strdup(getenv("BANKS")));
     app_start(mem); app_in_t in = {0, 0, -1, -1, 0}; const char *p = argv[1]; FILE *f = fopen(argv[3], "wb"); if (!f) return 1;
     const int n = (int)(atof(argv[2]) * 1000 / ms);
     for (int i = 0; i < n; i++) {

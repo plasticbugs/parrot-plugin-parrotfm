@@ -43,6 +43,12 @@ int main(void) {
     // a fixed frequency, a ratio, a transposed and a detuned one
     { fm_patch_t p = base(); p.alg = 31; p.op[0].ol = 99; p.op[0].fix = 1; p.op[0].coarse = 2; p.op[0].fine = 50; double *d = play(&p, 40, 127, 1, 0); const double f = pow(10, 2.5); ok(amp(d, 12000, 24000, f) * 6 > .97, "fixed frequency: 10^2.5 Hz whatever the key"); free(d);
       p = base(); p.alg = 31; p.op[0].ol = 99; p.op[0].coarse = 0; p.op[0].fine = 50; d = play(&p, 69, 127, 1, 0); ok(amp(d, 12000, 24000, 330) * 6 > .97, "a ratio of 0.5 x 1.5"); free(d); }
+    // the loudest there is: everything up, hit as hard as it goes
+    { fm_patch_t p = base(); double most = 0; for (int al = 0; al < 32; al++) { p.alg = (uint8_t)al; for (int k = 0; k < 6; k++) { p.op[k].ol = 99; p.op[k].kvs = 7; } double *d = play(&p, 57, 127, .3, 0); for (int i = 0; i < 14400; i++) if (fabs(d[i]) > most) most = fabs(d[i]); free(d); }
+      snprintf(w, sizeof w, "the loudest note: %.2f (14 of them fit in 32 bits below 2.28)", most); ok(most > 1.5 && most < 1.86, w); }
+    // a sound that swells: its loudness is the top's
+    { fm_patch_t p = base(); p.alg = 31; p.op[0].ol = 99; fm_loud_t s; fm_loud_start(&s, &p, 69, 100); while (!fm_loud_run(&s, 11)) {} const double now = s.loud; p.op[0].r[0] = 35; fm_loud_start(&s, &p, 69, 100); int n = 1; while (!fm_loud_run(&s, 11)) n++;
+      snprintf(w, sizeof w, "a slow swell is as loud as its top: %.3f, at once %.3f, %d lists", s.loud, now, n); ok(s.loud > .85 * now && s.loud < 1.1 * now && n <= 15, w); }
     // a bank in and out again
     { uint8_t a[FM_PACKED], b[FM_PACKED]; srand(3); int diff = 0; for (int i = 0; i < 2000; i++) { fm_patch_t p, q; for (int k = 0; k < FM_PACKED; k++) a[k] = (uint8_t)(rand() & 127); fm_unpack(&p, a); fm_pack(b, &p); fm_unpack(&q, b); if (memcmp(&p, &q, offsetof(fm_patch_t, name)) || strcmp(p.name, q.name)) diff++; } ok(!diff, "2,000 sounds packed and unpacked"); }
     // sounds of any bytes at all, any note: nothing over the top, and none that never ends
@@ -50,7 +56,7 @@ int main(void) {
       for (int i = 0; i < 1500; i++) {
           uint8_t a[FM_PACKED]; for (int k = 0; k < FM_PACKED; k++) a[k] = (uint8_t)(rand() & (i & 1 ? 127 : 255)); fm_patch_t p; fm_unpack(&p, a); fm_lfo_t l = {0}; fm_lfo_set(&l, &p);
           const int tick = i & 2 ? 16 : 32, note = rand() % 176 - 24, vel = 1 + rand() % 127; const float rate = 19668.f * (float)(tick / 16); fm_voice_t v; fm_on(&v, &p, note, vel, rate, tick, &rnd, &l); int t = 0; bool over = false;
-          for (; t < 1229 * 150 && !over; t++) { if (t == 100) fm_off(&v); static int32_t x[32]; memset(x, 0, sizeof x); fm_lfo_tick(&l, (float)tick / rate); const float e = fm_tick(&v, &l, (float)note / 12.f + 3.03136f, (float)(i % 3) * .5f, i % 5 * 200 - 400, x); if (!(e == e)) nan++; over = e < 0; for (int k = 0; k < tick; k++) { const double m = fabs((double)x[k]) / 67108864.; if (m > most) most = m; if (m > 1.02) loud++; } }
+          for (; t < 1229 * 150 && !over; t++) { if (t == 100) fm_off(&v); static int32_t x[32]; memset(x, 0, sizeof x); fm_lfo_tick(&l, (float)tick / rate); const float e = fm_tick(&v, &l, (float)note / 12.f + 3.03136f, (float)(i % 3) * .5f, i % 5 * 200 - 400, x); if (!(e == e)) nan++; over = e < 0; for (int k = 0; k < tick; k++) { const double m = fabs((double)x[k]) / 67108864.; if (m > most) most = m; if (m > 1.86) loud++; } }
           if (!over) stuck++; if (t / 1229. > longest) longest = t / 1229.;
           fm_loud_t s; fm_loud_start(&s, &p, note, vel); while (!fm_loud_run(&s, 11)) {} if (!(s.loud >= 0 && s.loud < 2)) nan++;
       }
