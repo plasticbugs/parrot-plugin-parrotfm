@@ -53,7 +53,7 @@ static bool sustain;
 static uint8_t pend[128];               // MIDI notes let go of while the pedal is down
 static int8_t pad1 = -1, pad2 = -1;     // the keypads' pads, down now (0-11)
 static uint8_t pad1n[4];                // and the notes pad1 started
-static int mode;                        // 0 stopped, 1 the song, 2 the FM one, 3 the jam
+static int mode;                        // 0 stopped, 1 the song, 2 the FM one, 3 the Christmas one, 4 the jam
 static bool listing;                    // the list of sounds is up
 
 // a pad is the phone's order: 1-9, *, 0, #
@@ -67,8 +67,9 @@ static const char *const drum_n[12] = {"KICK", "SNAR", "CLAP", "HAT", "OPEN", "T
 
 static int pad_notes(int p, uint8_t n[4]) {
     static const uint8_t scale[5] = {0, 3, 5, 7, 10};                          // D F G A C: in tune with every chord of the song
-    if (cur.kind == SND_CHORDS) { memcpy(n, chord[p], 4); return 4; }
-    n[0] = (uint8_t)(cur.kind == SND_NOTES ? cur.base + 12 * (p / 5) + scale[p % 5] : cur.base + p);
+    const int up = mode ? s.tr : 0;                                            // (the Christmas song is in F, and goes up to G)
+    if (cur.kind == SND_CHORDS) { for (int i = 0; i < 4; i++) n[i] = (uint8_t)(chord[p][i] + up); return 4; }
+    n[0] = (uint8_t)(cur.kind == SND_NOTES ? cur.base + 12 * (p / 5) + scale[p % 5] + up : cur.base + p);
     return 1;
 }
 
@@ -159,7 +160,7 @@ static float f1, f2;
 static void mix_fx(float *x, int rate) {                                        // rate: 0 no repeat, else a fraction of a beat
     if (rate && !rep && s.steplen > 0) {
         rep = true; rcount = 0; rpos = 0;
-        const float beat = 60.f / SONG_BPM * q.sr;
+        const float beat = 60.f / (mode ? s.bpm : SONG_BPM) * q.sr;
         rlen = (uint32_t)(beat / (float)rate); if (rlen > RING - 600) rlen = RING - 600;
         rat = (ringp - rlen) & (RING - 1);
     } else if (!rate) rep = false;
@@ -268,12 +269,12 @@ static void sound_list(void) {                                                  
     }
 }
 static void status(void) {
-    static const char *const m[4] = {"STOPPED", "SONG 1", "SONG 2", "JAM"};
+    static const char *const m[5] = {"STOPPED", "SONG 1", "SONG 2", "XMAS", "JAM"};
     field(16, 1, 7, mode ? LGREEN : LRED, BLACK, m[mode]);
-    field(16, 2, 7, WHITE, BLACK, mode == 3 ? "PLAY ON" : mode ? song_part(&s) : "");
+    field(16, 2, 7, WHITE, BLACK, mode == 4 ? "PLAY ON" : mode ? song_part(&s) : "");
     const int b = mode ? song_beat(&s) : -1;
     for (int i = 0; i < 4; i++) put(24 + i * 2, 1, i == b ? (i ? LYELLOW : LRED) : DBLUE, BLACK, "O");
-    field(24, 2, 7, GRAY, BLACK, "112 BPM");
+    char t[12]; num(t, (uint32_t)(mode ? s.bpm : SONG_BPM)); strcat(t, " BPM"); field(24, 2, 7, GRAY, BLACK, t);
 }
 static void bottom(void) {
     if (listing) {
@@ -316,7 +317,7 @@ static void controls(uint8_t held) {
     // left fire: let go of soon, the music; held, the list. In the list it's the way back
     if (down & FIRE_L) { if (listing) { listing = false; middle(); fl = 0; } else fl = 1; }
     else if (fl && held & FIRE_L) { if (++fl > AFTER) { fl = 0; listing = true; middle(); } }
-    else if (fl) { fl = 0; mode = (mode + 1) % 4; if (mode) song_start(&s, &q, mode == 1 ? SONG_SONG : mode == 2 ? SONG_FM : SONG_JAM); else song_stop(&s); status(); }
+    else if (fl) { fl = 0; static const uint8_t w[5] = {0, SONG_SONG, SONG_FM, SONG_XMAS, SONG_JAM}; mode = (mode + 1) % 5; if (mode) song_start(&s, &q, w[mode]); else song_stop(&s); status(); }
     // the stick: once, then over and over while it's held
     const uint8_t st = held & 15; uint8_t go = down & 15; if (!st || go) rep = 0; else if (++rep >= AFTER) { go = st; rep -= 16; }
     if (listing) {
@@ -396,10 +397,10 @@ void app_list(const app_in_t *in, uint8_t list[APP_LIST]) {
     // the picture: one thing a list, so none of them costs much
     memmove(sx, sx + APP_N, 2 * APP_N * sizeof *sx); memcpy(sx + 2 * APP_N, x, sizeof x);
     static uint8_t turn, waited; static bool half;
-    static float c0 = 99; static int b0 = -2, p0 = -1; const int beat = mode ? song_beat(&s) : -1;
+    static float c0 = 99; static int b0 = -2, p0 = -1, tr0; const int beat = mode ? song_beat(&s) : -1;
     if (redraw) { redraw = false; c0 = cut; if (listing) { sound_list(); bottom(); } else { sound_row(); keys = true; } }
     else if (keys) { keys = false; if (!listing) pads(); }
-    else if (beat != b0 || s.sect != p0) { b0 = beat; p0 = s.sect; status(); }
+    else if (beat != b0 || s.sect != p0) { b0 = beat; if (s.tr != tr0) { tr0 = s.tr; keys = true; } p0 = s.sect; status(); }
     else if (fabsf(c0 - cut) > .05f && lists % 4 == 0) { c0 = cut; if (!listing) sound_row(); }
     else if (half) { scope(sx, 3 * APP_N, 1); half = false; }
     else if (sent || ++waited > 24) { waited = 0; turn = (uint8_t)((turn + 1) % 4); if (!(turn & 1) && !listing) for (int t = 0; t < 4; t++) meter(t + 2 * turn); else { scope(sx, 3 * APP_N, 0); half = true; } sent = false; }

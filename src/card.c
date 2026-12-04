@@ -4,11 +4,12 @@
 #include "app.h"
 #include "cvframes.h"
 #include "cvsd.h"
-#include "fm6.h"
+#include "sq.h"
 
 #define FOLDER "/SCARLET"
 #define FILE_MAX 0x20000                // of a file, what is read: 30 banks
 typedef struct { fs_t fs; fs_dir_t dir; fs_file_t e; char name[13]; bool first; int n; uint8_t *at, *end; } work_t;
+_Static_assert(sizeof(work_t) <= sizeof(sq_t), "app_scratch() has no room for this");
 
 static void got(void *arg, const uint8_t *d, int count) {
     work_t *w = arg; if (w->at + FM_BANK > w->end) return;

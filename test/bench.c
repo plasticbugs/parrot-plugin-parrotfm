@@ -6,7 +6,7 @@
 #include "ladder.h"
 void __attribute__((noinline)) bench_mark(void) { __asm volatile("" ::: "memory"); }
 #ifndef SONG
-#define SONG 1                          // presses left fire: 1 is the song, 2 the FM one
+#define SONG 1                          // presses left fire: 1 is the song, 2 the FM one, 3 the Christmas one
 #endif
 #ifdef MORE
 #include "more_banks.h"                  // more banks, from a folder on the include path: static const uint8_t more_banks[N][4096]

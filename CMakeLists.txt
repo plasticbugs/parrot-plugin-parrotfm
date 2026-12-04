@@ -47,6 +47,6 @@ cvcart_features(scarlet PADS MIDI_IN PSRAM CARD)
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(scarlet ID parrotcart.scarlet NAME "Scarlet FM" VERSION 0.0.3 BY "Parrot Cart"
+cvcart_plugin(scarlet ID parrotcart.scarlet NAME "Scarlet FM" VERSION 0.0.4 BY "Parrot Cart"
               HOME /SCARLET OPENS .syx USES standalone
               ICON src/icon.txt README README.md FILE SCARLET.CVP)

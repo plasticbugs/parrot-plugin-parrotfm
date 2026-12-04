@@ -1,11 +1,11 @@
-// song.h -- the demo's song, its groove to play over, and its sounds
+// song.h -- the demo's songs, its groove to play over, and its sounds
 #pragma once
 #include "sq.h"
 #define SONG_BPM 112.f
-enum { SONG_SONG, SONG_TOUR, SONG_JAM, SONG_FM };       // the song, each sound by itself, a groove that goes round, the FM sounds' song
+enum { SONG_SONG, SONG_TOUR, SONG_JAM, SONG_FM, SONG_XMAS };    // the song, each sound by itself, a groove that goes round, the FM sounds' song, a Christmas one
 typedef struct {
-    sq_t *q; const void *tab; int step, sect, nsect; float left, steplen;
-    bool done, round, once[9]; const char *cur[9];
+    sq_t *q; const void *tab; int step, sect, nsect, tr; float left, steplen, bpm;     // tr: semitones the section is up from the song's key
+    bool done, round, once[9]; uint8_t wait[9], which; const char *cur[9];
 } song_t;
 void song_start(song_t *s, sq_t *q, int which);
 void song_stop(song_t *s);

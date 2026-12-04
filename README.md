@@ -2,13 +2,13 @@
 
 A synth, sampler and drum machine for the ColecoVision.
 
-This is a playable demo. It has two songs, a groove to play over, and 75 sounds. Eleven are synths, samples and drums. The other 64 are six-operator FM sounds: pianos, basses, bells, brass, strings and stranger things.
+This is a playable demo. It has three songs (the third is a Christmas one), a groove to play over, and 75 sounds. Eleven are synths, samples and drums. The other 64 are six-operator FM sounds: pianos, basses, bells, brass, strings and stranger things.
 
 ## Controls
 
 - Controller 1's keypad: plays the sound you picked
 - Controller 1's stick: left and right pick a sound, up and down open and close its filter (an FM sound's brightness)
-- Left fire: song 1, song 2, a groove that goes round, then stop
+- Left fire: song 1, song 2, the Christmas song, a groove that goes round, then stop
 - Left fire, held: the list of sounds
 - Right fire: hold it to repeat the last half beat. It speeds up as you hold it.
 - Controller 2's keypad: drums, a shout, a chord and a parrot

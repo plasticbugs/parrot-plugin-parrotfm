@@ -27,7 +27,7 @@ void sq_init(sq_t *q, float sr) {
     sq_tempo(q, 120, .75f, .4f); fm_init(); q->hi = 4;
 }
 void sq_tempo(sq_t *q, float bpm, float beats, float fb) {
-    q->dln = (uint32_t)clampf(60.f / bpm * beats * q->sr, 32, SQ_MAXSR); q->dfb = fb;
+    q->dln = (uint32_t)clampf(60.f / bpm * beats * q->sr, 32, SQ_ECHO); q->dfb = fb;
 }
 
 static float worth(const sq_voice_t *v, int track) { return (v->dr ? .5f : v->gate ? 2.f : 0.f) + v->env + (float)(v->age) * 1e-6f + (v->track == track ? -.2f : 0.f) + (v->track >= SQ_LIVE ? 1.f : 0.f); }      // what is being played goes last, a held note after a drum's end

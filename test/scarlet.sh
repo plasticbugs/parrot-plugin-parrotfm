@@ -48,7 +48,7 @@ cc -O2 -ffast-math -Isrc -I$S/midihello -o "$o/render" test/render.c $SRC -lm
 "$o/render" "$(python3 tools/scarlet/perform.py)" 20 "$o/play.lists"
 for m in "" "--bounce" "--model early" "--model slow"; do python3 test/bus.py build/scarlet.elf build/synthkernel/synthkernel.bin "$o/play.lists" --seeds 1 $m | tail -3; done
 if [ -n "$ARM_PY" ]; then
-    for d in "-DPICK=3" "-DFM=1 -DPICK=0" "-DFM=2 -DPICK=7 -DSONG=2" "-DFM=1 -DPICK=12 -DSONG=2"; do
+    for d in "-DPICK=3" "-DFM=1 -DPICK=0" "-DFM=2 -DPICK=7 -DSONG=2" "-DFM=1 -DPICK=12 -DSONG=2" "-DFM=1 -DPICK=0 -DSONG=3"; do
         tools/armcount/build.sh "$o/bench.elf" test/bench.c --hot $SRC -- -Isrc -I$S/midihello -ffast-math $d
         echo "bench $d"; "$ARM_PY" tools/armcount/armcount.py "$o/bench.elf" --lists 9000 --from 3       # a list is 6.5 ms here, not 16.77
     done
