@@ -40,7 +40,7 @@ The 64 FM sounds that come with Parrot FM are in `banks/` too, as text and as `.
 - TinyUSB, by Ha Thach and contributors, MIT: <https://github.com/hathach/tinyusb>
 - Raspberry Pi Pico SDK, BSD 3-Clause: <https://github.com/raspberrypi/pico-sdk>
 
-Source: put your repository's address here.
+Source: https://github.com/plasticbugs/parrot-plugin-parrotfm
 
 ## License
 

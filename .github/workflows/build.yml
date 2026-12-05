@@ -37,11 +37,13 @@ jobs:
             ninja -C build-examples
           fi
 
-      - name: Run them on the console's model
+      - name: The plugin's own tests
         run: |
-          # (MAME needs a BIOS: not here. The card examples run on FAT16 and
-          # FAT32 images, with dosfstools and mtools; exFAT and GPT need a Mac)
-          NO_MAME=1 test/run.sh parrotfm parrotfm-usb
+          # (Parrot FM has its own Z80 program, src/kernel/synthkernel.asm,
+          # which the kit's console model and the simulator don't run. This
+          # tests it on a model of its own: the FM voice, the card's banks on
+          # FAT32 images (exFAT needs a Mac), the cart's loop and the bus.)
+          test/parrotfm.sh
 
       - name: lib/'s smoke tests (the MAME cores and helpers)
         run: lib/test.sh
@@ -61,38 +63,3 @@ jobs:
         run: |
           set -- screenshots/screenshot-*.png
           if [ -f "$1" ]; then python3 tools/png256.py check "$@"; fi
-
-  simulator:
-    # the plugin simulator (sim/, docs/simulator.md), on each system: built
-    # for every example, then each run headless (no window, no sound) and
-    # checked by sim/test.sh against the models' own run
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, macos-15, windows-2022]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
-
-      - name: SDL3
-        run: |
-          case "$RUNNER_OS" in
-            macOS) brew install sdl3 ninja ;;
-            Linux) sudo apt-get update -q && sudo apt-get install -y -q ninja-build zlib1g-dev libasound2-dev dosfstools mtools && sim/get-sdl.sh ;;
-            Windows) sim/get-sdl.sh ;;
-          esac
-
-      - name: The models alone, for the simulator's pictures to match
-        if: runner.os != 'Windows'
-        run: NO_MAME=1 test/run.sh parrotfm parrotfm-usb
-
-      - name: The simulator, headless
-        run: |
-          if [ "$RUNNER_OS" = Windows ]; then export CMAKE_GENERATOR="Visual Studio 17 2022"; fi
-          sim/test.sh
