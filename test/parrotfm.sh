@@ -4,7 +4,7 @@
 # console, and core 1's bus loop against the kernel's bus cycles. With ARM_PY (tools/armcount's python), what the lists
 # cost the cart too.
 set -e
-cd "$(dirname "$0")/.."; S=sdk/firmware/revc; o=${TMPDIR:-/tmp}/parrotfm-test; mkdir -p "$o/inc"; SRC="src/app.c src/sq.c src/song.c src/dac.c src/fm6.c"
+cd "$(dirname "$0")/.."; S=sdk/firmware/revc; o=${TMPDIR:-/tmp}/parrotfm-test; mkdir -p "$o/inc"; SRC="src/app.c src/sq.c src/song.c src/dac.c src/fm6.c src/rec.c"
 printf '#pragma once\n#include <stdint.h>\n#include <stdbool.h>\nbool cvpsram_init(void);\nuint8_t *psram_at(void);\n#define CVPSRAM_CACHED psram_at()\n' > "$o/inc/cvpsram.h"
 cp build/synthkernel/synthkernel.h "$o/inc/"
 
@@ -45,17 +45,48 @@ for t in fat32 exfat; do
     export OPEN=/PARROTFM/zebra.syx; loop "banks:$ours *ZEBRA (TINE PIANO to STEEL PAN)$rest"; unset OPEN
 done; unset CARD
 
-cc -O2 -ffast-math -Isrc -I$S/midihello -o "$o/render" test/render.c $SRC -lm
+cc -O2 -ffast-math -DAPP_TEST -Isrc -I$S/midihello -o "$o/render" test/render.c $SRC -lm
 
 # Every rate the cart takes (170 to 200 T a sample): nothing runs past its buffer, and once a performance is over, or
 # with nothing played, the volumes hold still. (A console at 176 T, 20,304 samples a second, ran past the chorus's.)
-cc -O1 -ffast-math -fsanitize=bounds,address -fno-sanitize-recover=all -Isrc -I$S/midihello -o "$o/render-b" test/render.c $SRC -lm
+cc -O1 -ffast-math -DAPP_TEST -fsanitize=bounds,address -fno-sanitize-recover=all -Isrc -I$S/midihello -o "$o/render-b" test/render.c $SRC -lm
 for per in 170.5 176.3 182.04 199.5; do
     "$o/render-b" "$(python3 tools/parrotfm/perform.py)" 52 "$o/b.lists" $per > "$o/b.log" 2>&1 || { tail -5 "$o/b.log"; echo "FAIL: render at $per T"; exit 1; }
     n=$(python3 test/still.py "$o/b.lists" $per 49); [ "$n" = 0 ] || { echo "FAIL: $n volume changes after the performance at $per T"; exit 1; }
     "$o/render-b" "" 6 "$o/b.lists" $per > "$o/b.log" 2>&1 || { tail -5 "$o/b.log"; echo "FAIL: idle at $per T"; exit 1; }
     n=$(python3 test/still.py "$o/b.lists" $per 1); [ "$n" = 0 ] || { echo "FAIL: $n volume changes idle at $per T"; exit 1; }
 done; echo "rates 170.5 to 199.5 T: in bounds, still when silent"
+
+# Your songs: rec.c by itself; the app records a pattern as it's played and saves it when it stops, then loads it from
+# the SONG page and saves it as new (the same bytes); then on a card as the cart does it (FAT32 and exFAT): a new
+# folder, a song the menu opened saved over, a save that was cut off (NAME.NEW alone) loaded and saved whole again,
+# and a name too long for the list left out. The card is whole after each (fsck, on a Mac).
+cc -g -O1 -Wall -Wextra -fsanitize=address,undefined -fno-sanitize-recover=all -Isrc -I$S/midihello -o "$o/rectest" test/rectest.c src/rec.c -lm
+"$o/rectest"
+want() { grep -q "$1" "$o/r.log" || { cat "$o/r.log"; echo "FAIL: not \"$1\""; exit 1; }; }
+rm -rf "$o/songs"; mkdir -p "$o/songs"
+SONGS="$o/songs" "$o/render-b" "$(python3 test/record.py)" 26 "$o/b.lists" > "$o/r.log" 2>&1 || { cat "$o/r.log"; exit 1; }
+want 'song: "SONG1" 24 notes, tracks DRUMS LEAD - - - - - -, saved; songs: SONG1'
+python3 tools/parrotfm/pfm.py "$o/songs/SONG1.PFM" > "$o/r.log"; want 'CRC right'; want '0: 1.1.1 KICK v120, 1.2.1 KICK'; want '4.3.3 79 v115'
+SONGS="$o/songs" SONG_FILES=SONG1 "$o/render-b" "1500:joy1=a 2000:joy1= 2300:joy1=a 2800:joy1= 3000:joy1=u 3100:joy1= 3300:joy1=u 3400:joy1= 3600:joy1=b 3700:joy1= 6000:joy1=u 6100:joy1= 6300:joy1=b 6400:joy1=" 8 "$o/b.lists" > "$o/r.log" 2>&1
+want 'job load SONG1.PFM: 1732'; want 'job save SONG2.PFM: 0'; cmp "$o/songs/SONG1.PFM" "$o/songs/SONG2.PFM"
+cc -O1 -ffast-math -fsanitize=address,undefined -fno-sanitize-recover=all -I"$o/inc" -Itest/host/include -Isrc -I$S/sdk -I$S/midihello -DCVUSB_PADS=1 -DCVUSB_MIDI_IN=1 -DCVF_CTRL2 -DAPP_TEST -DSECONDS=24 \
+    -o "$o/cart-s" test/cart.c $SRC src/card.c $S/sdplayer/fsro.c -lm
+whole() { command -v hdiutil >/dev/null 2>&1 || return 0
+    out=$(hdiutil attach -imagekey diskimage-class=CRawDiskImage -readonly -nomount -nobrowse "$1") || return 0; d=$(echo "$out" | sed -n 2p | awk '{print $1}'); r=0
+    case $2 in fat32) fsck_msdos -n "$d" > "$o/fsck.log" 2>&1 || r=1 ;; exfat) fsck_exfat -n "$d" > "$o/fsck.log" 2>&1 || r=1 ;; esac
+    hdiutil detach "$(echo "$out" | head -1 | awk '{print $1}')" >/dev/null; [ $r = 0 ] || { cat "$o/fsck.log"; echo "FAIL: $1 isn't whole"; exit 1; }; }
+rm -rf "$o/card2"; mkdir -p "$o/card2/PARROTFM/SONGS"; cp "$o/songs/SONG1.PFM" "$o/card2/PARROTFM/SONGS/CUT.NEW"; cp "$o/songs/SONG1.PFM" "$o/card2/PARROTFM/SONGS/A name far too long for it.pfm"
+to_load="2:joy1=a 2.5:joy1= 2.8:joy1=a 3.3:joy1= 3.5:joy1=u 3.6:joy1= 3.8:joy1=u 3.9:joy1= 4.1:joy1=b 4.2:joy1="
+for t in fat32 exfat; do
+    tools/mkcard.sh "$o/card" "$o/s.$t" $t >/dev/null 2>&1 || continue; export CARD="$o/s.$t"
+    INPUT="$(python3 test/record.py --seconds --start 2000 --beats 8 --note 8500)" "$o/cart-s" > "$o/r.log"; want 'song: "SONG1" 9 notes, tracks DRUMS LEAD - - - - - -, saved; songs: SONG1$'; want 'LATE 0 '; whole "$CARD" $t
+    OPEN=/PARROTFM/SONGS/SONG1.PFM INPUT="$(python3 test/record.py --seconds --start 2000 --beats 8 --note 9000)" "$o/cart-s" > "$o/r.log"; want 'song: "SONG1" 10 notes, tracks DRUMS LEAD - - - - - -, saved; songs: SONG1$'; whole "$CARD" $t
+    tools/mkcard.sh "$o/card2" "$o/s.$t" $t >/dev/null 2>&1; INPUT="$to_load" "$o/cart-s" > "$o/r.log"; want 'song: "CUT" 24 notes, tracks DRUMS LEAD - - - - - -, saved; songs: CUT$'; whole "$CARD" $t
+    if command -v hdiutil >/dev/null 2>&1; then mkdir -p "$o/mnt"; hdiutil attach -imagekey diskimage-class=CRawDiskImage -readonly -nobrowse -mountpoint "$o/mnt" "$CARD" >/dev/null
+        ls "$o/mnt/PARROTFM/SONGS" | grep -v '^\._' > "$o/r.log"; hdiutil detach "$o/mnt" >/dev/null; want '^CUT.PFM$'; ! grep -q 'CUT.NEW' "$o/r.log" || { echo "FAIL: CUT.NEW left"; exit 1; }; fi
+    echo "songs on a $t card: saved, opened, saved over, a cut-off save loaded and saved whole"
+done; unset CARD
 "$o/render" "$(python3 tools/parrotfm/perform.py)" 20 "$o/play.lists"
 for m in "" "--bounce" "--model early" "--model slow"; do python3 test/bus.py build/parrotfm.elf build/synthkernel/synthkernel.bin "$o/play.lists" --seeds 1 $m | tail -3; done
 if [ -n "$ARM_PY" ]; then

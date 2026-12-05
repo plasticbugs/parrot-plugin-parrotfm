@@ -2,25 +2,30 @@
 
 A synth, sampler and drum machine for the ColecoVision.
 
-MANUAL.md has every control and a first jam to try.
+MANUAL.md has every control, a first jam and a first song to try.
 
-This is a playable demo. It has three songs (the third is a Christmas one), a groove to play over, and 75 sounds. Eleven are synths, samples and drums. The other 64 are six-operator FM sounds: pianos, basses, bells, brass, strings and stranger things.
+It has three songs to play along with (the third is a Christmas one), a groove to play over, and 75 sounds. Eleven are synths, samples and drums. The other 64 are six-operator FM sounds: pianos, basses, bells, brass, strings and stranger things. You can record your own songs, with 16 patterns of eight tracks, edit them a step at a time, and save them on the card.
 
 ## Controls
 
 - Controller 1's keypad: plays the sound you picked
 - Controller 1's stick: left and right pick a sound, up and down open and close its filter (an FM sound's brightness)
 - Left fire: song 1, song 2, the Christmas song, a groove that goes round, then stop
-- Left fire, held: the list of sounds
+- Left fire, held: the list of sounds, then the SONG and STEPS pages for your own song
 - Right fire: hold it to repeat the last half beat. It speeds up as you hold it.
 - Controller 2's keypad: drums, a shout, a chord and a parrot
 - Controller 2's stick: up and down filter the whole mix, left and right send it into the echo
-- Controller 2's fire buttons: shorter repeats
+- Controller 2's left fire: record your song (a bar's count-in when it's stopped)
+- Controller 2's right fire: play your song, or stop it
 - A USB MIDI keyboard: plays the sound you picked, with pitch bend and the pedal. The mod wheel is vibrato for FM sounds and the filter for the others. Channel 10 plays the drums, and program changes pick a sound from the bank.
-- A USB game pad: works like controller 1. The right stick filters the whole mix.
+- A USB game pad: works like controller 1. The right stick filters the whole mix, and L and R are record and play.
 - RESET, or both fire buttons and \* held for 2 seconds (Select and Start on a USB pad): back to the cart's menu
 
 In the list of sounds, the stick moves, and going off the left or right side changes the bank. The keypad plays the sound, and if you hold a key while you move, each sound plays as you get to it. Right fire switches the keypad between notes and chords. Left fire goes back.
+
+## Your songs
+
+Your songs are saved in `PARROTFM/SONGS` on the card as `.PFM` files. Parrot FM saves by itself a few seconds after you stop, as SONG1, SONG2 and so on, and you can rename them on a computer. Open one in the cart's menu and Parrot FM starts with it. `tools/parrotfm/pfm.py` prints what's in one.
 
 ## Sound banks
 
@@ -57,6 +62,6 @@ ninja -C build
 ```
 
 - docs/getting-started.md: installing the tools, and using the card
-- test/parrotfm.sh: this plugin's tests (the FM voice, the card, the cart's loop, the bus, what it costs)
+- test/parrotfm.sh: this plugin's tests (the FM voice, the card, the cart's loop, recording and saving songs, the bus, what it costs)
 - tools/parrotfm/bank.py: makes a bank from text
 - test/app.sh: what it plays and shows for a script of inputs, through MAME

@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
-void app_banks_say(void);
+void app_banks_say(void); void app_song_say(void);
 #define main plugin_main
 #include "../src/main.c"
 #undef main
@@ -14,16 +14,30 @@ void app_banks_say(void);
 #ifndef SECONDS
 #define SECONDS 20
 #endif
-static double now; static uint32_t frames; static int ready; static double next = 300000; static uint32_t pubs, again, bad; static char note[40]; static uint8_t mem[1 << 20];
+static double now; static uint32_t frames; static int ready; static double next = 300000; static uint32_t pubs, again, bad; static char note[40]; static uint8_t mem[1 << 21];
 static void run(void) { while (now >= next) { next += 128 * PER / 3.579545; frames++; if (ready) ready = 0; else again++; } }
 uint32_t time_us_32(void) { now += 3; run(); return (uint32_t)now; }
 void cvf_start(const cvf_config_t *c) { if (c->kernel[0] != 0x55 || c->kernel_len != 16384) exit(9); }
-void cvf_task(uint32_t t) { (void)t; if (now > SECONDS * 1e6) { app_banks_say(); printf("%u lists started, %u published, %u played again in all; note \"%s\"; %u bad lists\n", frames, pubs, again, note, bad); exit(0); } }
+void cvf_task(uint32_t t) { (void)t; if (now > SECONDS * 1e6) { app_banks_say(); app_song_say(); printf("%u lists started, %u published, %u played again in all; note \"%s\"; %u bad lists\n", frames, pubs, again, note, bad); exit(0); } }
 void cvf_note(const char *s) { strcpy(note, s); if (strlen(s) > 32) exit(8); }
 uint32_t cvf_frames(void) { return frames; }
 bool cvf_waiting(void) { return ready; }
-void cvf_input(uint8_t *j, uint8_t *f, uint8_t *k) { *j = 15; *f = now > 5e6 && now < 5.1e6 ? 2 : 3; *k = 15; }
-void cvf_input2(uint8_t *j, uint8_t *f, uint8_t *k) { *j = 15; *f = 3; *k = 15; }
+// $INPUT: "seconds:thing=value ..." as render.c's (joy1 joy2: u r d l a b; key1 key2: 0-9 * # or -), else a press of
+// controller 1's left fire at 5 s
+static uint8_t held_[2], key_[2] = {15, 15}; static const char *inp;
+static void input(void) {
+    if (!inp) { inp = getenv("INPUT"); if (!inp) inp = "5:joy1=a 5.1:joy1="; }
+    while (*inp) {
+        char *e; const double at = strtod(inp, &e); if (at * 1e6 > now) break;
+        char w[64]; int k = 0; for (e++; *e && *e != ' ' && k < 63; ) w[k++] = *e++; w[k] = 0; while (*e == ' ') e++; inp = e;
+        char *v = strchr(w, '='); if (!v) exit(5); *v++ = 0; const int c = w[3] == '2';
+        if (!strncmp(w, "joy", 3)) { uint8_t b = 0; for (; *v; v++) b |= (uint8_t)(1 << (strchr("urdlab", *v) - "urdlab")); held_[c] = b; }
+        else if (!strncmp(w, "key", 3)) { static const char *const keys = "0123456789*#"; static const uint8_t raw[12] = {10, 13, 7, 12, 2, 3, 14, 5, 1, 11, 9, 6}; key_[c] = *v == '-' ? 15 : raw[strchr(keys, *v) - keys]; }
+        else exit(6);
+    }
+}
+void cvf_input(uint8_t *j, uint8_t *f, uint8_t *k) { input(); *j = (uint8_t)(~held_[0] & 15); *f = (uint8_t)((held_[0] & 16 ? 0 : 1) | (held_[0] & 32 ? 0 : 2)); *k = key_[0]; }
+void cvf_input2(uint8_t *j, uint8_t *f, uint8_t *k) { input(); *j = (uint8_t)(~held_[1] & 15); *f = (uint8_t)((held_[1] & 16 ? 0 : 1) | (held_[1] & 32 ? 0 : 2)); *k = key_[1]; }
 bool cvf_publish(const uint8_t *l, size_t n) {
     if (ready) return false;
     ready = 1; pubs++; if (n != APP_LIST) bad++;
@@ -42,7 +56,8 @@ uint8_t *psram_at(void) { return mem; }
 // the card: the image in $CARD, and the file the menu started the plugin with ($OPEN, a path on it)
 #include "cvsd.h"
 static FILE *img;
-bool cvsd_card_in(void) { const char *p = getenv("CARD"); if (p && *p && !img) img = fopen(p, "rb"); return img != NULL; }
+bool cvsd_card_in(void) { const char *p = getenv("CARD"); if (p && *p && !img) img = fopen(p, "r+b"); return img != NULL; }
+bool cvsd_write(uint32_t lba, const uint8_t *b) { now += 900; run(); return !fseek(img, (long)lba * 512, SEEK_SET) && fwrite(b, 512, 1, img) == 1 && !fflush(img); }
 bool cvsd_resume(void) { return false; }
 bool cvsd_init(void) { now += 300000; run(); return true; }
 bool cvsd_read(uint32_t lba, uint8_t *b) { now += 220; run(); return !fseek(img, (long)lba * 512, SEEK_SET) && fread(b, 512, 1, img) == 1; }

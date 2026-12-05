@@ -17,9 +17,13 @@ set(BUILD_EPOCH 1796428800)
 set(CMAKE_C_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUILD_EPOCH})
 set(CMAKE_CXX_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUILD_EPOCH})
 
-add_executable(parrotfm src/main.c src/app.c src/sq.c src/song.c src/dac.c src/fm6.c src/card.c)
+add_executable(parrotfm src/main.c src/app.c src/sq.c src/song.c src/dac.c src/fm6.c src/card.c src/rec.c)
 # the sound is made for speed, and its floats needn't be exact
-set_source_files_properties(src/app.c src/sq.c src/dac.c src/song.c src/fm6.c PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math;-fno-data-sections")
+set_source_files_properties(src/sq.c src/dac.c src/fm6.c PROPERTIES COMPILE_OPTIONS "-O3;-ffast-math;-fno-data-sections")
+set_source_files_properties(src/song.c PROPERTIES COMPILE_OPTIONS "-Os;-ffast-math;-fno-data-sections")
+# the rest is for size (the plugin runs from RAM, all of it): app.c's few functions that run every list say so (HOT)
+set_source_files_properties(src/app.c PROPERTIES COMPILE_OPTIONS "-Os;-ffast-math;-fno-data-sections")
+set_source_files_properties(src/rec.c src/card.c src/main.c PROPERTIES COMPILE_OPTIONS "-Os")
 
 # the console's program: samples at an even rate, and the screen between them
 set(SYNTHK ${CMAKE_CURRENT_BINARY_DIR}/synthkernel)
@@ -47,6 +51,6 @@ cvcart_features(parrotfm PADS MIDI_IN PSRAM CARD)
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(parrotfm ID parrotcart.parrotfm NAME "Parrot FM" VERSION 0.1.0 BY "Parrot Cart"
-              HOME /PARROTFM OPENS .syx USES standalone
+cvcart_plugin(parrotfm ID parrotcart.parrotfm NAME "Parrot FM" VERSION 0.2.0 BY "Parrot Cart"
+              HOME /PARROTFM OPENS .syx .pfm USES standalone
               ICON src/icon.txt README README.md FILE PARROTFM.CVP)

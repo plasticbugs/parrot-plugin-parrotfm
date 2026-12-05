@@ -34,7 +34,7 @@ static void idle(void) { cvf_task(time_us_32()); }
 int main(void) {
     static const cvf_config_t cfg = {synthkernel_bin, SYNTHKERNEL_BIN_LEN, handoff_bin, HANDOFF_BIN_LEN};
     cvf_start(&cfg);
-    app_in_t in = {0, 0, -1, -1, 0};
+    app_in_t in = {0, 0, -1, -1, 0, 0};
     // Before the console can start the kernel: an empty list is zeros, and the sound chip would take those as noise.
     for (int i = 0; i < APP_N; i++) {
         uint8_t *w = list + (i < APP_FREE ? i * 5 : APP_FREE * 5 + (i - APP_FREE) * 3);
@@ -45,9 +45,11 @@ int main(void) {
     cvf_note("PARROT FM");
     cvd_stage(1);
     const bool ram = cvpsram_init();
-    app_start(ram ? (int16_t *)CVPSRAM_CACHED : NULL);
+    app_start(ram ? (int16_t *)CVPSRAM_CACHED : NULL, ram ? (uint8_t *)CVPSRAM_CACHED + 0x100000 : NULL);     // (songs past the banks)
     idle();
     if (ram) card_banks((uint8_t *)CVPSRAM_CACHED + 0x80000, 0x80000, idle);        // (past the samples' 270K)
+    idle();
+    if (ram) card_songs((uint8_t *)CVPSRAM_CACHED + 0x1C0000, idle);          // (past the songs' REC_MEM)
     idle();
     cvd_stage(2);
     cvusb_start();
@@ -88,14 +90,18 @@ int main(void) {
         }
         seen = f;
         if (pending) continue;
+        // a save or a load, once the console has had a list of silence: it plays it again while the card works
+        const app_job_t *j = app_job();
+        if (j) { app_job_done(card_job(j, idle)); based = false; continue; }
         uint8_t joy, fire, key;
         cvf_input(&joy, &fire, &key); cvin_frame(&ci, joy, fire, key); cvin_update(&ci);
         in.held1 = ci.held; in.key1 = ci.key;
         cvf_input2(&joy, &fire, &key);
         in.held2 = (uint8_t)((~joy & 15) | (fire & 1 ? 0 : CVIN_FIRE_L) | (fire & 2 ? 0 : CVIN_FIRE_R));
         in.key2 = (int8_t)cvin_decode_key(key);
-        gamepad_t g;
-        in.dj = cvusb_pad(0, &g) && (g.ry > 300 || g.ry < -300) ? (float)g.ry / GP_STICK_MAX : 0;
+        gamepad_t g; const bool gp = cvusb_pad(0, &g);
+        in.dj = gp && (g.ry > 300 || g.ry < -300) ? (float)g.ry / GP_STICK_MAX : 0;
+        in.extra = (uint8_t)(gp ? (g.buttons & GP_L ? 1 : 0) | (g.buttons & GP_R ? 2 : 0) : 0);
         app_list(&in, list);
         pending = true;
     }
