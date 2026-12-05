@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bus.py SCARLET.elf synthkernel.bin LISTS [--frames N] [--seeds N] [--bounce] [--hit P] [--model M] [--first N]
+"""bus.py PARROTFM.elf synthkernel.bin LISTS [--frames N] [--seeds N] [--bounce] [--hit P] [--model M] [--first N]
 -- core 1's bus loop as this plugin's build has it, against synthkernel.asm's own bus cycles and the app's lists
 (test/render.c): the SDK's cvframes_sim.py, taught the instructions this kernel uses."""
 import argparse, os, sys

@@ -1,4 +1,4 @@
-# Scarlet FM's FM bank 1: the classic families. Our own sounds (see tools/scarlet/bank.py for the format).
+# Parrot FM's FM bank 1: the classic families. Our own sounds (see tools/parrotfm/bank.py for the format).
 = TINE PIANO alg=5 fb=5
 1 f=1 d=+2 r=96,28,24,66 l=99,78,0,0 ol=99 v=2 rs=3
 2 f=14 r=95,52,38,78 l=99,70,0,0 ol=59 v=6 rs=3 ks=48,0,12,+lin,-lin

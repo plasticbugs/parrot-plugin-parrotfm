@@ -20,7 +20,7 @@ static float note_late, note_per;
 
 // ---- the sounds: the song's, then banks of 32 FM ones -----------------------------
 #define BANKS 66                        // the song's, our two, and the card's
-static struct { const uint8_t *d; char name[13]; } bank[BANKS] = {{NULL, "SCARLET"}, {fm_banks[0], "FM KEYS+BAND"}, {fm_banks[1], "FM STRANGE"}};
+static struct { const uint8_t *d; char name[13]; } bank[BANKS] = {{NULL, "PARROT FM"}, {fm_banks[0], "FM KEYS+BAND"}, {fm_banks[1], "FM STRANGE"}};
 static int nbanks = 3, bk, sound;       // and which one is played
 static int first = -1, mine = 3;        // the bank to start with, if not ours; and where the card's begin, in order of their names
 static struct { char name[11]; uint8_t kind, base; } cur;

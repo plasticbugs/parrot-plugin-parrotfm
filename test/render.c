@@ -1,4 +1,4 @@
-// render.c SCRIPT SECONDS OUT.lists -- the app's lists for a script of inputs, for tools/scarlet/play.lua in MAME
+// render.c SCRIPT SECONDS OUT.lists -- the app's lists for a script of inputs, for tools/parrotfm/play.lua in MAME
 // (its chip's ideal 2 dB steps, its 179 T a sample). SCRIPT: "ms:thing=value ...", things joy1 joy2 (u d l r a b),
 // key1 key2 (0-9 * #, or - to let go), dj (-1 to 1), midi (hex bytes, joined by +). Also OUT.f32 nothing: MAME records.
 #include <math.h>

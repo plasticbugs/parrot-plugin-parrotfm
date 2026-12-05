@@ -1,4 +1,4 @@
-// made by tools/scarlet/bank.py from banks/*.txt: the plugin's banks, 32 sounds of 128 bytes each
+// made by tools/parrotfm/bank.py from banks/*.txt: the plugin's banks, 32 sounds of 128 bytes each
 #pragma once
 #include "song.h"
 const uint8_t fm_banks[2][4096] = {

@@ -62,7 +62,7 @@ def bank(path): ps = parse(path); assert len(ps) <= 32, len(ps); return ps, b''.
 def main():
     if sys.argv[1] == '--header':
         with open(sys.argv[2], 'w') as f:
-            f.write(f'// made by tools/scarlet/bank.py from banks/*.txt: the plugin\'s banks, 32 sounds of 128 bytes each\n#pragma once\n#include "song.h"\nconst uint8_t fm_banks[{len(sys.argv) - 3}][4096] = {{\n')
+            f.write(f'// made by tools/parrotfm/bank.py from banks/*.txt: the plugin\'s banks, 32 sounds of 128 bytes each\n#pragma once\n#include "song.h"\nconst uint8_t fm_banks[{len(sys.argv) - 3}][4096] = {{\n')
             for a in sys.argv[3:]: d = bank(a)[1]; f.write('{\n' + ''.join(','.join(map(str, d[i:i + 64])) + ',\n' for i in range(0, 4096, 64)) + '},\n')
             f.write('};\n')
         return

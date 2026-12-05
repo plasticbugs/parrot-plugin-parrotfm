@@ -1,6 +1,8 @@
-# Scarlet FM
+# Parrot FM
 
 A synth, sampler and drum machine for the ColecoVision.
+
+MANUAL.md has every control and a first jam to try.
 
 This is a playable demo. It has three songs (the third is a Christmas one), a groove to play over, and 75 sounds. Eleven are synths, samples and drums. The other 64 are six-operator FM sounds: pianos, basses, bells, brass, strings and stranger things.
 
@@ -22,9 +24,9 @@ In the list of sounds, the stick moves, and going off the left or right side cha
 
 ## Sound banks
 
-Scarlet FM reads FM sound banks made for the six-operator keyboards of the 1980s. Put the `.SYX` files in a folder called `SCARLET` on the card. Each bank has 32 sounds, and Scarlet FM reads up to 63 banks. It doesn't look in folders inside `SCARLET`, so you can keep more banks in those. Open one in the cart's menu and Scarlet FM starts with it.
+Parrot FM reads FM sound banks made for the six-operator keyboards of the 1980s. Put the `.SYX` files in a folder called `PARROTFM` on the card. Each bank has 32 sounds, and Parrot FM reads up to 63 banks. It doesn't look in folders inside `PARROTFM`, so you can keep more banks in those. Open one in the cart's menu and Parrot FM starts with it.
 
-The 64 FM sounds that come with Scarlet FM are in `banks/` too, as text and as `.SYX` files.
+The 64 FM sounds that come with Parrot FM are in `banks/` too, as text and as `.SYX` files.
 
 ## What it needs
 
@@ -46,7 +48,7 @@ MIT. See LICENSE. THIRD-PARTY.md lists the parts that came from other projects.
 
 ## Building
 
-To build `build/SCARLET.CVP`:
+To build `build/PARROTFM.CVP`:
 
 ```sh
 cmake -B build -G Ninja \
@@ -55,6 +57,6 @@ ninja -C build
 ```
 
 - docs/getting-started.md: installing the tools, and using the card
-- test/scarlet.sh: this plugin's tests (the FM voice, the card, the cart's loop, the bus, what it costs)
-- tools/scarlet/bank.py: makes a bank from text
+- test/parrotfm.sh: this plugin's tests (the FM voice, the card, the cart's loop, the bus, what it costs)
+- tools/parrotfm/bank.py: makes a bank from text
 - test/app.sh: what it plays and shows for a script of inputs, through MAME
