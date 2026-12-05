@@ -12,8 +12,8 @@ parrotcart_init()
 
 # The same source makes the same file, whenever and wherever it's built (your
 # Mac today, GitHub's release build tomorrow): __DATE__ and __TIME__ come from
-# SOURCE_DATE_EPOCH, fixed here (2026-12-03).
-set(BUILD_EPOCH 1796256000)
+# SOURCE_DATE_EPOCH, fixed here (2026-12-05).
+set(BUILD_EPOCH 1796428800)
 set(CMAKE_C_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUILD_EPOCH})
 set(CMAKE_CXX_COMPILER_LAUNCHER ${CMAKE_COMMAND} -E env SOURCE_DATE_EPOCH=${BUILD_EPOCH})
 
@@ -47,6 +47,6 @@ cvcart_features(scarlet PADS MIDI_IN PSRAM CARD)
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(scarlet ID parrotcart.scarlet NAME "Scarlet FM" VERSION 0.0.4 BY "Parrot Cart"
+cvcart_plugin(scarlet ID parrotcart.scarlet NAME "Scarlet FM" VERSION 0.0.5 BY "Parrot Cart"
               HOME /SCARLET OPENS .syx USES standalone
               ICON src/icon.txt README README.md FILE SCARLET.CVP)

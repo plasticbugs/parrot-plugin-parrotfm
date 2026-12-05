@@ -20,6 +20,7 @@ loop() { want=$1; shift
     r=$("$o/cart"); echo "$r"; case $r in *"$want"*" 0 bad lists"*) ;; *) echo "FAIL: not \"$want\""; exit 1 ;; esac; }
 loop 'LATE 0 182.04T'
 loop 'LATE 0 179.30T' -DPER=179.3
+loop 'LATE 0 176.30T' -DPER=176.3                  # (a console that was measured)
 loop 'LATE 4 182.04T' -DSTALL_AT=12
 
 # a card: a bank, two in a file, one with nothing round it, single sounds, and things that aren't banks
@@ -45,6 +46,16 @@ for t in fat32 exfat; do
 done; unset CARD
 
 cc -O2 -ffast-math -Isrc -I$S/midihello -o "$o/render" test/render.c $SRC -lm
+
+# Every rate the cart takes (170 to 200 T a sample): nothing runs past its buffer, and once a performance is over, or
+# with nothing played, the volumes hold still. (A console at 176 T, 20,304 samples a second, ran past the chorus's.)
+cc -O1 -ffast-math -fsanitize=bounds,address -fno-sanitize-recover=all -Isrc -I$S/midihello -o "$o/render-b" test/render.c $SRC -lm
+for per in 170.5 176.3 182.04 199.5; do
+    "$o/render-b" "$(python3 tools/scarlet/perform.py)" 52 "$o/b.lists" $per > "$o/b.log" 2>&1 || { tail -5 "$o/b.log"; echo "FAIL: render at $per T"; exit 1; }
+    n=$(python3 test/still.py "$o/b.lists" $per 49); [ "$n" = 0 ] || { echo "FAIL: $n volume changes after the performance at $per T"; exit 1; }
+    "$o/render-b" "" 6 "$o/b.lists" $per > "$o/b.log" 2>&1 || { tail -5 "$o/b.log"; echo "FAIL: idle at $per T"; exit 1; }
+    n=$(python3 test/still.py "$o/b.lists" $per 1); [ "$n" = 0 ] || { echo "FAIL: $n volume changes idle at $per T"; exit 1; }
+done; echo "rates 170.5 to 199.5 T: in bounds, still when silent"
 "$o/render" "$(python3 tools/scarlet/perform.py)" 20 "$o/play.lists"
 for m in "" "--bounce" "--model early" "--model slow"; do python3 test/bus.py build/scarlet.elf build/synthkernel/synthkernel.bin "$o/play.lists" --seeds 1 $m | tail -3; done
 if [ -n "$ARM_PY" ]; then

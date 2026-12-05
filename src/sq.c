@@ -21,7 +21,7 @@ void sq_init(sq_t *q, float sr) {
     memset(q, 0, sizeof *q);
     q->sr = sr; q->isr = 1.f / sr; q->rng = 0x12345; q->gain = 1.f; q->dmix = 1.f; q->rmix = 1.f; q->rfb = 0.80f; q->comp = 0.f;
     static const float ms[4] = {29.7f, 37.1f, 41.1f, 43.7f};
-    for (int i = 0; i < 4; i++) q->rvn[i] = (uint32_t)(ms[i] * .001f * sr);
+    for (int i = 0; i < 4; i++) { q->rvn[i] = (uint32_t)(ms[i] * .001f * sr); if (q->rvn[i] > SQ_MAXSR / 20) q->rvn[i] = SQ_MAXSR / 20; }      // (no faster rate runs past the buffers)
     for (int i = 0; i < SQ_TRACKS; i++) q->cutmul[i] = q->lev[i] = q->dlev[i] = 1.f;
     q->duckdec = 1.f - expf(-1.f / (0.11f * sr / SQ_TICK));
     sq_tempo(q, 120, .75f, .4f); fm_init(); q->hi = 4;
@@ -264,7 +264,10 @@ void SQ_HOT sq_block(sq_t *q, float out[SQ_BLOCK]) {
             sd[i] += x * ld; sr[i] += x * lr;
         }
     }
-    const uint32_t chn = (uint32_t)(q->sr / 40.f) - 2;
+    // The chorus's line is its buffer, at any rate: only its taps' delays (from the rate) change the sound. (It was the
+    // rate's 25 ms, and from 20,000 samples a second, a console at 176 T a sample, that ran past the buffer.)
+    const uint32_t chn = SQ_MAXSR / 40;
+    _Static_assert(SQ_MAXSR / 40 > SQ_MAXSR * 15 / 1000 * 1.4f, "the chorus's taps (13.3 ms at most) fit in its line up to 1.4 times SQ_MAXSR");
     for (int i = 0; i < SQ_BLOCK; i++) {
         // chorus: two taps swept against each other
         q->ch[q->chp] = sc[i]; q->chph += .55f * q->isr; if (q->chph >= 1.f) q->chph -= 1.f;
