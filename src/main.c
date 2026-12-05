@@ -82,7 +82,7 @@ int main(void) {
             if (f == cvf_frames()) {
                 const uint32_t again = f - (made - waiting);
                 if (!based) { based = true; base = again; }
-                else if ((int32_t)(again - base) > (int32_t)late) { late = again - base; app_note(0, (float)late); }
+                else if ((int32_t)(again - base) > (int32_t)late) { late = again - base; }
             }
             if (!(f & 127)) leave_note(late, per);
         }

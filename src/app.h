@@ -27,4 +27,3 @@ void app_midi(const uint8_t *m, int n);
 enum { BANK_FIRST, BANK_SORT, BANK_NEXT };
 bool app_bank(const uint8_t *sounds, const char *name, int where);
 void *app_scratch(size_t n);                            // memory the sound only needs from app_tune() on
-void app_note(int which, float value);                  // for the bottom line: 0 late lists, 1 Z80 cycles a sample

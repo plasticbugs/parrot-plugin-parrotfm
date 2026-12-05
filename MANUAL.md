@@ -53,8 +53,7 @@ From the top:
 - The meters show how loud each of the eight parts of a song is: DRUMS, BASS, PAD, PLUCK, LEAD, VOICE, BREAK and STAB. They only move while a song plays.
 - In the sound row, the arrows point to the sound you're playing. Next to it is FILT (for a synth or sample) or TONE (for an FM sound), with a slider. Under the sound is its bank and its number in the bank, such as 2/11.
 - The blue keypad is controller 1, and shows what each key plays right now. The red one is controller 2's drums. A key lights up yellow while you hold it.
-- Under the keypads is a reminder of what the fire buttons do.
-- On the bottom line, LATE counts the times the cart fell behind with the sound, and should stay at 0. The other two numbers are the console's speed as Parrot FM measured it: the time between samples (in the Z80's clock ticks, T) and the samples each second (HZ).
+- At the bottom is a reminder of what the fire buttons do.
 
 ## Controller 1: the instrument
 
@@ -306,7 +305,7 @@ Parrot FM doesn't record or save yet. To keep a jam, record the sound from the c
 
 ### CHOIR, STAB, HEY, BREAK and PARROT are silent
 
-If the bottom line says NO PSRAM: THE SAMPLES ARE OFF, the cart's extra memory didn't start. The synths and FM sounds still work. Turn the console off and on again.
+If the bottom of the screen says NO PSRAM: THE SAMPLES ARE OFF, the cart's extra memory didn't start. The synths and FM sounds still work. Turn the console off and on again.
 
 ### The MIDI keyboard or game pad does nothing
 
@@ -319,7 +318,3 @@ Check that the folder is called `PARROTFM`, that it's at the top of the card, an
 ### Two keys at once don't play
 
 The console reads one key at a time on each keypad. Let go of one key before pressing the next.
-
-### LATE isn't 0
-
-The cart fell behind with the sound and a moment of it repeated. If this happens, please report it, along with what was playing.

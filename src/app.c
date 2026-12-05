@@ -16,7 +16,6 @@ static sq_t q;
 static song_t s;
 static dac_t d;
 static bool tuned, have_samples;
-static float note_late, note_per;
 
 // ---- the sounds: the song's, then banks of 32 FM ones -----------------------------
 #define BANKS 66                        // the song's, our two, and the card's
@@ -284,12 +283,8 @@ static void bottom(void) {
         field(0, 21, 32, WHITE, BLACK, "                     SOUND LIST"); put(11, 21, GRAY, BLACK, "HOLD LEFT");
         field(0, 22, 32, GRAY, BLACK, "LEFT FIRE      HOLD RIGHT"); put(10, 22, WHITE, BLACK, "PLAY"); put(26, 22, WHITE, BLACK, "REPEAT");
     }
-    char t[33] = "LATE ", b[12]; num(t + 5, (uint32_t)note_late);
-    field(0, 23, 11, note_late > 0 ? LRED : DBLUE, BLACK, t);
-    if (note_per > 0) { num(b, (uint32_t)lrintf(note_per * 100.f)); const int n = (int)strlen(b); char o[24]; memcpy(o, b, (size_t)n - 2); o[n - 2] = '.'; memcpy(o + n - 1, b + n - 2, 2); strcpy(o + n + 1, " T"); num(b, (uint32_t)lrintf(3579545.f / note_per)); field(11, 23, 9, DBLUE, BLACK, o); strcat(b, " HZ"); field(22, 23, 10, DBLUE, BLACK, b); }
     if (!have_samples) field(0, 23, 32, LRED, BLACK, "NO PSRAM: THE SAMPLES ARE OFF");
 }
-void app_note(int which, float v) { float *p = which ? &note_per : &note_late; if (*p != v) { *p = v; bottom(); } }
 
 static void middle(void) {                                                      // under the wave: the meters, the sound and the keypads, or the list
     memset(want + METER_ROW * 256, 0, 13 * 256); memset(want + TABLE + METER_ROW * 256, WHITE << 4 | BLACK, 13 * 256);
@@ -446,7 +441,7 @@ void app_tune(float per, const float ladder[3][16]) {
     dac_init(&d, ladder, per, APP_GAP_T, 1.35f);
     q.patch[T_DRUM] = *song_sounds[song_nsounds - 1].p; q.lev[T_DRUM] = 1.15f;
     s.q = &q; s.done = true; s.steplen = 1;
-    note_per = per; sq_tempo(&q, SONG_BPM, .75f, .42f);
+    sq_tempo(&q, SONG_BPM, .75f, .42f);
     tuned = true; pick_sound(first >= 0 ? first : 0, 0); redraw = true; bottom();
 }
 #ifdef APP_TEST
