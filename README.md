@@ -18,6 +18,7 @@ It has three songs to play along with (the third is a Christmas one), a groove t
 - Controller 2's left fire: record your song (a bar's count-in when it's stopped)
 - Controller 2's right fire: play your song, or stop it
 - A USB MIDI keyboard: plays the sound you picked, with pitch bend and the pedal. The mod wheel is vibrato for FM sounds and the filter for the others. Channel 10 plays the drums, and program changes pick a sound from the bank.
+- A computer, through the cart's USB-C port with no hub: it's a MIDI device called Parrot Cart MIDI, and plays what your music program sends the same way a MIDI keyboard's notes play.
 - A USB game pad: works like controller 1. The right stick filters the whole mix, and L and R are record and play.
 - RESET, or both fire buttons and \* held for 2 seconds (Select and Start on a USB pad): back to the cart's menu
 

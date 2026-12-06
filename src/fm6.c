@@ -5,6 +5,12 @@
 #ifndef SQ_HOT
 #define SQ_HOT
 #endif
+// (the file is built for speed: what only moves bytes about, when a sound or a bank is loaded or saved, for size)
+#if defined(__GNUC__) && !defined(__clang__)
+#define COLD __attribute__((optimize("Os")))
+#else
+#define COLD
+#endif
 // ---- how the operators connect: "65" is 6 into 5, and after the / the feedback, from and to ----------------------------
 static const char *const algs[32] = {
     "65 54 43 21/66", "65 54 43 21/22", "65 54 32 21/66", "65 54 32 21/46", "65 43 21/66", "65 43 21/56", "65 53 43 21/66", "65 53 43 21/44",
@@ -34,7 +40,7 @@ void fm_init(void) {
 
 // ---- a bank's sounds -------------------------------------------------------------------------------------------------------
 static uint8_t cap(int v, int m) { return (uint8_t)(v > m ? m : v); }
-void fm_unpack(fm_patch_t *p, const uint8_t *b) {
+COLD void fm_unpack(fm_patch_t *p, const uint8_t *b) {
     for (int k = 0; k < 6; k++, b += 17) {                                      // operator 6 comes first
         fm_op_t *o = &p->op[5 - k];
         for (int i = 0; i < 4; i++) { o->r[i] = cap(b[i] & 127, 99); o->l[i] = cap(b[4 + i] & 127, 99); }
@@ -48,7 +54,7 @@ void fm_unpack(fm_patch_t *p, const uint8_t *b) {
     for (int i = 0; i < 10; i++) { const uint8_t c = b[16 + i] & 127; p->name[i] = (char)(c >= 'a' && c <= 'z' ? c - 32 : c < 32 || c > 95 ? ' ' : c); }
     p->name[10] = 0; for (int i = 9; i >= 0 && p->name[i] == ' '; i--) p->name[i] = 0;
 }
-void fm_pack(uint8_t *b, const fm_patch_t *p) {
+COLD void fm_pack(uint8_t *b, const fm_patch_t *p) {
     for (int k = 0; k < 6; k++, b += 17) {
         const fm_op_t *o = &p->op[5 - k]; memcpy(b, o->r, 4); memcpy(b + 4, o->l, 4); b[8] = o->bp; b[9] = o->ld; b[10] = o->rd; b[11] = (uint8_t)(o->lc | o->rc << 2);
         b[12] = (uint8_t)(o->rs | o->det << 3); b[13] = (uint8_t)(o->ams | o->kvs << 2); b[14] = o->ol; b[15] = (uint8_t)(o->fix | o->coarse << 1); b[16] = o->fine;
@@ -56,14 +62,14 @@ void fm_pack(uint8_t *b, const fm_patch_t *p) {
     memcpy(b, p->pr, 4); memcpy(b + 4, p->pl, 4); b[8] = p->alg; b[9] = (uint8_t)(p->fb | p->osync << 3); b[10] = p->lspd; b[11] = p->ldly; b[12] = p->pmd; b[13] = p->amd;
     b[14] = (uint8_t)(p->lsync | p->lwave << 1 | p->pms << 4); b[15] = p->tr; const size_t n = strlen(p->name); for (size_t i = 0; i < 10; i++) b[16 + i] = (uint8_t)(i < n ? p->name[i] : ' ');
 }
-static void from_single(uint8_t *b, const uint8_t *s) {                         // a sound by itself is 155 bytes, a byte a setting
+COLD static void from_single(uint8_t *b, const uint8_t *s) {                         // a sound by itself is 155 bytes, a byte a setting
     for (int k = 0; k < 6; k++, b += 17, s += 21) {
         memcpy(b, s, 11); b[11] = (uint8_t)((s[11] & 3) | (s[12] & 3) << 2); b[12] = (uint8_t)((s[13] & 7) | (s[20] & 15) << 3); b[13] = (uint8_t)((s[14] & 3) | (s[15] & 7) << 2);
         b[14] = s[16]; b[15] = (uint8_t)((s[17] & 1) | (s[18] & 31) << 1); b[16] = s[19];
     }
     memcpy(b, s, 9); b[9] = (uint8_t)((s[9] & 7) | (s[10] & 1) << 3); memcpy(b + 10, s + 11, 4); b[14] = (uint8_t)((s[15] & 1) | (s[16] & 7) << 1 | (s[17] & 7) << 4); memcpy(b + 15, s + 18, 11);
 }
-int fm_syx(const uint8_t *d, size_t n, uint8_t *tmp, void (*got)(void *, const uint8_t *, int), void *arg) {
+COLD int fm_syx(const uint8_t *d, size_t n, uint8_t *tmp, void (*got)(void *, const uint8_t *, int), void *arg) {
     int banks = 0, singles = 0;
     for (size_t i = 0; i + 6 <= n; ) {
         if (d[i] == 0xF0 && d[i + 1] == 0x43 && !(d[i + 2] & 0x70)) {

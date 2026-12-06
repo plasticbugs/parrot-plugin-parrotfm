@@ -1,6 +1,7 @@
 // render.c SCRIPT SECONDS OUT.lists -- the app's lists for a script of inputs, for tools/parrotfm/play.lua in MAME
 // (its chip's ideal 2 dB steps, its 179 T a sample). SCRIPT: "ms:thing=value ...", things joy1 joy2 (u d l r a b),
-// key1 key2 (0-9 * #, or - to let go), dj (-1 to 1), midi (hex bytes, joined by +). Also OUT.f32 nothing: MAME records.
+// key1 key2 (0-9 * #, or - to let go), dj (-1 to 1), midi (hex bytes, joined by +), usb (asking, computer
+// or hub: what the port did, app_usb). Also OUT.f32 nothing: MAME records.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -45,6 +46,7 @@ int main(int argc, char **argv) {
             else if (!strncmp(w, "key", 3)) { const int8_t c = *v == '-' ? -1 : *v == '*' ? 10 : *v == '#' ? 11 : (int8_t)(*v - '0'); *(w[3] == '2' ? &in.key2 : &in.key1) = c; }
             else if (!strcmp(w, "dj")) in.dj = (float)atof(v);
             else if (!strcmp(w, "pad")) in.extra = (uint8_t)atoi(v);
+            else if (!strcmp(w, "usb")) app_usb(!strcmp(v, "asking") ? APP_USB_ASKING : !strcmp(v, "computer") ? APP_USB_COMPUTER : APP_USB_HUB);
             else if (!strcmp(w, "midi")) { uint8_t m[3]; int c = 0; for (char *q = v; c < 3 && *q; q += *q == '+') m[c++] = (uint8_t)strtol(q, &q, 16); app_midi(m, c); }
             else return 4;
         }

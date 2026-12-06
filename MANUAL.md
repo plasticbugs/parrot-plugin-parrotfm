@@ -1,6 +1,6 @@
 # Parrot FM manual
 
-Parrot FM turns the ColecoVision into a synth, sampler and drum machine. You play it on the controllers' keypads, a USB MIDI keyboard or a USB game pad. It has 75 sounds, four pieces of music to play along with, and effects for the whole mix. You can record your own songs and save them on the card, and it can load more FM sounds from the card too.
+Parrot FM turns the ColecoVision into a synth, sampler and drum machine. You play it on the controllers' keypads, a USB MIDI keyboard, a USB game pad or a music program on a computer. It has 75 sounds, four pieces of music to play along with, and effects for the whole mix. You can record your own songs and save them on the card, and it can load more FM sounds from the card too.
 
 To start playing straight away, go to [Your first jam](#your-first-jam). To record something, go to [Your first song](#your-first-song).
 
@@ -17,6 +17,7 @@ To start playing straight away, go to [Your first jam](#your-first-jam). To reco
 - [The music](#the-music)
 - [Effects for the whole mix](#effects-for-the-whole-mix)
 - [A USB MIDI keyboard](#a-usb-midi-keyboard)
+- [A computer](#a-computer)
 - [A USB game pad](#a-usb-game-pad)
 - [More sound banks](#more-sound-banks)
 - [Your own songs](#your-own-songs)
@@ -40,6 +41,7 @@ These are optional:
 - controller 2, for drums, the mix effects and recording
 - a USB MIDI keyboard
 - a USB game pad
+- a computer and a USB cable, to play it from a music program
 - a powered USB hub, which you need for a keyboard or a pad because the cart can't power them
 - sound banks (`.SYX` files) in a folder called `PARROTFM` on the card
 
@@ -251,6 +253,15 @@ While Parrot FM records, what you play on the keyboard is recorded too, and chan
 
 With DRUMS picked as the sound, the keyboard plays all twelve drums on the other channels too. Each octave goes C kick, C♯ snare, D clap, D♯ hat, E open hat, F high tom, F♯ low tom, G rim, G♯ crash, A shout, A♯ stab and B parrot.
 
+## A computer
+
+You can play Parrot FM from a music program on a computer, with no hub. Plug the cart's USB-C port straight into the computer, then pick Parrot FM in the cart's menu. The computer gets a MIDI device called Parrot Cart MIDI. Pick it as the MIDI output in your program, and what the program sends plays the same way a MIDI keyboard's notes do (the table above). While Parrot FM records, that's recorded too.
+
+- Plug the cable in before you start Parrot FM. For the first second and a half it looks for a computer, and if there's none it uses the hub's keyboards and pads instead. It doesn't look again until you start it again.
+- The first time, a Mac may ask whether to allow the accessory to connect. Until you allow it, the TV says ALLOW THE CART ON THE COMPUTER, and you have a minute. Then it says COMPUTER MIDI: PARROT CART MIDI.
+- With a computer plugged in, the hub's keyboards and pads don't work. It's one or the other.
+- Parrot FM only listens. It sends nothing back to the computer.
+
 ## A USB game pad
 
 A game pad works like controller 1, through a powered USB hub. Parrot FM uses the first pad you plug in.
@@ -415,6 +426,10 @@ If the bottom of the screen says NO PSRAM: THE SAMPLES ARE OFF, the cart's extra
 ### The MIDI keyboard or game pad does nothing
 
 Both need a powered USB hub between them and the cart. If it still does nothing, go back to the menu and start Parrot FM again with it plugged in.
+
+### The computer doesn't show Parrot Cart MIDI
+
+Plug the cart's USB-C port straight into the computer, with no hub, before you start Parrot FM. If it was plugged in after, go back to the menu and start Parrot FM again. On a Mac, if the TV says ALLOW THE CART ON THE COMPUTER, click Allow in the message on the Mac.
 
 ### My banks aren't in the list
 

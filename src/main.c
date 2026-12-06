@@ -55,6 +55,9 @@ int main(void) {
     cvusb_start();
 
     static cvin_t ci; cvin_init(&ci);
+    // The port is a MIDI device for 1.5 s: a computer on it takes it (Parrot FM is its MIDI port, and what comes in
+    // plays as a keyboard's would), or the cart is the host of a hub's pads and keyboards (cvusb.c).
+    cvusb_mode_t usb_was = CVUSB_NONE;
     bool pending = false, tuned = false, based = false;
     uint32_t made = 1, seen = 0, late = 0, t0 = 0, f0 = 0, base = 0, tpoll = 0, tunedf = 0;
     float per = 0;
@@ -62,6 +65,13 @@ int main(void) {
         const uint32_t t = time_us_32();
         cvf_task(t);
         cvusb_task();
+        const cvusb_mode_t um = cvusb_mode();
+        if (um != usb_was) {
+            usb_was = um;
+            if (um == CVUSB_ASKING) app_usb(APP_USB_ASKING);
+            else if (um == CVUSB_DEVICE) app_usb(APP_USB_COMPUTER);
+            else if (um == CVUSB_HOST) app_usb(APP_USB_HUB);
+        }
         uint8_t m[3]; int n;
         while ((n = cvusb_midi_read(m)) > 0) app_midi(m, n);
         const uint32_t f = cvf_frames(), tf = time_us_32();

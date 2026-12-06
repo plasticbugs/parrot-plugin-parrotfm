@@ -24,6 +24,10 @@ void app_start(int16_t *samples, uint8_t *mem);         // the picture; samples:
 void app_tune(float per_t, const float ladder[3][16]);  // the sound: the console's own sample period and volumes
 void app_list(const app_in_t *in, uint8_t list[APP_LIST]);
 void app_midi(const uint8_t *m, int n);
+// The USB port, when it changes: a computer asking its user to allow the cart, the cart a MIDI port on a computer,
+// or the hub's pads and keyboards (after the computer was asked and wasn't allowed). It says so on the screen.
+enum { APP_USB_ASKING = 1, APP_USB_COMPUTER, APP_USB_HUB };
+void app_usb(int state);
 // a bank of 32 FM sounds (fm6.h's 4096 bytes, which stay where they are): the one to start with (before any other), in
 // its place among the others by name, or the next of the same file
 enum { BANK_FIRST, BANK_SORT, BANK_NEXT };

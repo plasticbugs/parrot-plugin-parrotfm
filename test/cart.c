@@ -25,6 +25,7 @@ bool cvf_waiting(void) { return ready; }
 // $INPUT: "seconds:thing=value ..." as render.c's (joy1 joy2: u r d l a b; key1 key2: 0-9 * # or -), else a press of
 // controller 1's left fire at 5 s
 static uint8_t held_[2], key_[2] = {15, 15}; static const char *inp;
+static void usb_in(const char *w, const char *v);
 static void input(void) {
     if (!inp) { inp = getenv("INPUT"); if (!inp) inp = "5:joy1=a 5.1:joy1="; }
     while (*inp) {
@@ -33,6 +34,7 @@ static void input(void) {
         char *v = strchr(w, '='); if (!v) exit(5); *v++ = 0; const int c = w[3] == '2';
         if (!strncmp(w, "joy", 3)) { uint8_t b = 0; for (; *v; v++) b |= (uint8_t)(1 << (strchr("urdlab", *v) - "urdlab")); held_[c] = b; }
         else if (!strncmp(w, "key", 3)) { static const char *const keys = "0123456789*#"; static const uint8_t raw[12] = {10, 13, 7, 12, 2, 3, 14, 5, 1, 11, 9, 6}; key_[c] = *v == '-' ? 15 : raw[strchr(keys, *v) - keys]; }
+        else if (!strcmp(w, "usb") || !strcmp(w, "midi")) usb_in(w, v);
         else exit(6);
     }
 }
@@ -50,7 +52,17 @@ bool cvf_publish(const uint8_t *l, size_t n) {
 }
 void cvd_start(void) {} void cvd_stage(uint32_t n) { (void)n; }
 bool cvpsram_init(void) { return true; }
-void cvusb_start(void) {} void cvusb_task(void) {} int cvusb_midi_read(uint8_t m[3]) { (void)m; return 0; }
+// the USB port: input's usb=asking|computer|hub (else a device looking for a computer), and midi= (hex bytes joined
+// by +) as a computer's or a keyboard's
+static cvusb_mode_t umode = CVUSB_WAITING; static uint8_t mq[64][4]; static int mq_in, mq_out;
+void cvusb_start(void) {} void cvusb_task(void) {} cvusb_mode_t cvusb_mode(void) { return umode; }
+int cvusb_midi_read(uint8_t m[3]) { if (mq_out == mq_in) return 0; memcpy(m, mq[mq_out], 3); const int n = mq[mq_out][3]; mq_out = (mq_out + 1) % 64; return n; }
+static void usb_in(const char *w, const char *v) {
+    if (!strcmp(w, "usb")) { umode = !strcmp(v, "asking") ? CVUSB_ASKING : !strcmp(v, "computer") ? CVUSB_DEVICE : !strcmp(v, "hub") ? CVUSB_HOST : (exit(6), CVUSB_NONE); return; }
+    if (umode != CVUSB_DEVICE && umode != CVUSB_HOST) return;                 // (nothing comes in while it's looking)
+    int c = 0; uint8_t *m = mq[mq_in]; for (char *q = (char *)v; c < 3 && *q; q += *q == '+') m[c++] = (uint8_t)strtol(q, &q, 16);
+    m[3] = (uint8_t)c; mq_in = (mq_in + 1) % 64;
+}
 bool cvusb_pad(int n, gamepad_t *p) { (void)n; (void)p; return false; } uint32_t cvusb_pad_dirs(const gamepad_t *p) { (void)p; return 0; }
 uint8_t *psram_at(void) { return mem; }
 // the card: the image in $CARD, and the file the menu started the plugin with ($OPEN, a path on it)

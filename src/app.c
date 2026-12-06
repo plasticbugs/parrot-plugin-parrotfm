@@ -97,8 +97,12 @@ static void drum_on(int p, float vel) {
 
 // ---- your song's tracks: each has a sound, and plays on the engine's track of its number -------------------------
 static fm_patch_t tfm[REC_TRACKS];
+static bool has(const char *s, const char *w) {                 // (strstr is 1K of newlib)
+    for (; *s; s++) { int i = 0; while (w[i] && s[i] == w[i]) i++; if (!w[i]) return true; }
+    return false;
+}
 static int fm_setup(sq_patch_t *p, const fm_patch_t *f, const char *name, bool *is_low) {     // an FM sound's patch; the note pad 1 plays
-    const bool low = strstr(name, "BASS") || strstr(name, "FRETLESS"); memset(p, 0, sizeof *p);
+    const bool low = has(name, "BASS") || has(name, "FRETLESS"); memset(p, 0, sizeof *p);
     p->type = SQ_FM; p->op6 = f; p->level = 1; p->duck = .12f; p->rev = low ? .03f : .24f; p->dly = low ? 0 : .14f;
     int base = 62; if (low) { base = 38; for (int t = f->tr - 24; t <= -12; t += 12) base += 12; }      // (a bass written an octave up isn't played lower still)
     *is_low = low; return base;
@@ -211,6 +215,13 @@ static uint32_t idle_lists;             // stopped, with nothing played or held:
 static int8_t midit[128];               // the track a MIDI note is being recorded on, + 1
 static int midi_down;                   // MIDI notes held
 static void moff(int a) { if (midit[a]) { rec_note_off(midit[a] - 1, a); midit[a] = 0; } }
+void app_usb(int state) {
+    static bool asked;
+    if (state == APP_USB_ASKING) { asked = true; say("ALLOW THE CART", "ON THE COMPUTER"); msg_left = 1 << 30; }
+    else if (state == APP_USB_COMPUTER) say("COMPUTER MIDI:", "PARROT CART MIDI");
+    else if (asked) say("NOT ALLOWED:", "USB HUB INSTEAD");
+}
+
 void app_midi(const uint8_t *m, int n) {
     if (!tuned || n < 1) return;
     idle_lists = 0;

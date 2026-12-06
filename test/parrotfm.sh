@@ -82,10 +82,12 @@ for t in fat32 exfat; do
     tools/mkcard.sh "$o/card" "$o/s.$t" $t >/dev/null 2>&1 || continue; export CARD="$o/s.$t"
     INPUT="$(python3 test/record.py --seconds --start 2000 --beats 8 --note 8500)" "$o/cart-s" > "$o/r.log"; want 'song: "SONG1" 9 notes, tracks DRUMS LEAD - - - - - -, saved; songs: SONG1$'; want 'LATE 0 '; whole "$CARD" $t
     OPEN=/PARROTFM/SONGS/SONG1.PFM INPUT="$(python3 test/record.py --seconds --start 2000 --beats 8 --note 9000)" "$o/cart-s" > "$o/r.log"; want 'song: "SONG1" 10 notes, tracks DRUMS LEAD - - - - - -, saved; songs: SONG1$'; whole "$CARD" $t
+    tools/mkcard.sh "$o/card" "$o/s.$t" $t >/dev/null 2>&1; INPUT="$(python3 test/record.py --seconds --start 2000 --beats 8 --midi)" "$o/cart-s" > "$o/r.log"
+    want 'song: "SONG1" 16 notes, tracks DRUMS LEAD - - - - - -, saved; songs: SONG1$'; whole "$CARD" $t      # (the notes from a computer)
     tools/mkcard.sh "$o/card2" "$o/s.$t" $t >/dev/null 2>&1; INPUT="$to_load" "$o/cart-s" > "$o/r.log"; want 'song: "CUT" 24 notes, tracks DRUMS LEAD - - - - - -, saved; songs: CUT$'; whole "$CARD" $t
     if command -v hdiutil >/dev/null 2>&1; then mkdir -p "$o/mnt"; hdiutil attach -imagekey diskimage-class=CRawDiskImage -readonly -nobrowse -mountpoint "$o/mnt" "$CARD" >/dev/null
         ls "$o/mnt/PARROTFM/SONGS" | grep -v '^\._' > "$o/r.log"; hdiutil detach "$o/mnt" >/dev/null; want '^CUT.PFM$'; ! grep -q 'CUT.NEW' "$o/r.log" || { echo "FAIL: CUT.NEW left"; exit 1; }; fi
-    echo "songs on a $t card: saved, opened, saved over, a cut-off save loaded and saved whole"
+    echo "songs on a $t card: saved, opened, saved over, recorded from a computer, a cut-off save loaded and saved whole"
 done; unset CARD
 "$o/render" "$(python3 tools/parrotfm/perform.py)" 20 "$o/play.lists"
 for m in "" "--bounce" "--model early" "--model slow"; do python3 test/bus.py build/parrotfm.elf build/synthkernel/synthkernel.bin "$o/play.lists" --seeds 1 $m | tail -3; done

@@ -47,10 +47,19 @@ parrotcart_frames(parrotfm CONTROLLER2)   # a whole picture every TV frame: the 
 #   CARD                          the card: files and saves (a plugin with
 #                                 OPENS needs it to read its file)
 # To add one later, add its word here and its code to src/main.c.
-cvcart_features(parrotfm PADS MIDI_IN PSRAM CARD)
+cvcart_features(parrotfm PADS MIDI_IN MIDI_OUT PSRAM CARD)
+# MIDI_OUT is for MIDI from a computer: Parrot FM sends none back, so its
+# queue is small. The pad messages print no floats or long longs.
+target_compile_definitions(parrotfm PRIVATE CVUSB_MIDI_OUT_QUEUE=64
+    PICO_PRINTF_SUPPORT_FLOAT=0 PICO_PRINTF_SUPPORT_EXPONENTIAL=0 PICO_PRINTF_SUPPORT_LONG_LONG=0)
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(parrotfm ID parrotcart.parrotfm NAME "Parrot FM" VERSION 0.2.0 BY "Parrot Cart"
+cvcart_plugin(parrotfm ID parrotcart.parrotfm NAME "Parrot FM" VERSION 0.2.1 BY "Parrot Cart"
               HOME /PARROTFM OPENS .syx .pfm USES standalone
               ICON src/icon.txt README README.md FILE PARROTFM.CVP)
+# On a computer the MIDI port is "Parrot Cart MIDI", as the SCUMM plugin's is (cvcart_plugin names it after the plugin)
+get_target_property(defs parrotfm COMPILE_DEFINITIONS)
+list(FILTER defs EXCLUDE REGEX "^CVUSB_DEVICE_NAME=")
+list(APPEND defs "CVUSB_DEVICE_NAME=\"Parrot Cart MIDI\"")
+set_property(TARGET parrotfm PROPERTY COMPILE_DEFINITIONS "${defs}")
