@@ -55,7 +55,7 @@ target_compile_definitions(parrotfm PRIVATE CVUSB_MIDI_OUT_QUEUE=64
 
 # The plugin (docs/plugin-rules.md): the ID is yours for good; the version
 # is the release's tag without its v.
-cvcart_plugin(parrotfm ID parrotcart.parrotfm NAME "Parrot FM" VERSION 0.2.1 BY "Parrot Cart"
+cvcart_plugin(parrotfm ID parrotcart.parrotfm NAME "Parrot FM" VERSION 0.2.2 BY "Parrot Cart"
               HOME /PARROTFM OPENS .syx .pfm USES standalone
               ICON src/icon.txt README README.md FILE PARROTFM.CVP)
 # On a computer the MIDI port is "Parrot Cart MIDI", as the SCUMM plugin's is (cvcart_plugin names it after the plugin)
